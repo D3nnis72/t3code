@@ -146,6 +146,7 @@ import { confirmAndInstallLocalUpdate, downloadLocalUpdate } from "../sidebar/Si
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
+import { VeyraFocusSettingsRow } from "../../veyra/VeyraFocusSettingsRow";
 
 const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
   turn: msg("Wait for the full response"),
@@ -1009,6 +1010,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        <VeyraFocusSettingsRow />
       </SettingsSection>
 
       <SettingsSection id="confirmations" title={gt`Confirmations`}>
