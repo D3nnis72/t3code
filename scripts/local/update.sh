@@ -7,6 +7,9 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+# The desktop build compiles native helpers with Rust; rustup installs it outside the default PATH.
+[[ -d "$HOME/.cargo/bin" ]] && export PATH="$HOME/.cargo/bin:$PATH"
+
 install=false
 [[ "${1-}" == "--install" ]] && install=true
 
