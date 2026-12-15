@@ -46,7 +46,7 @@ if [[ "$skip_update" != true ]]; then
   fi
   vp i
   vp test run apps/web/src/veyra scripts/build-desktop-artifact.test.ts
-  (cd apps/web && vp run typecheck)
+  vp run check apps/web/src/veyra scripts/build-desktop-artifact.ts scripts/build-desktop-artifact.test.ts
   git push --force-with-lease origin main
 fi
 
