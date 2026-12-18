@@ -27,6 +27,11 @@ for arg in "$@"; do
   esac
 done
 
+if [[ "$install" == true ]] && ! security find-identity -v -p codesigning | grep -q '"T3 Code Local Signing"'; then
+  echo "Warning: no 'T3 Code Local Signing' certificate, so macOS permissions reset with this install." >&2
+  echo "Run scripts/local/setup-signing.sh once to keep them across updates." >&2
+fi
+
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Working tree not clean. Commit or stash first." >&2
   exit 1

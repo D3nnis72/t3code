@@ -61,6 +61,20 @@ trap 'rm -rf "$staging"' EXIT
 ditto -x -k "$zip" "$staging"
 [[ -d "$staging/${app_name}.app" ]] || { log "Zip has no ${app_name}.app"; exit 1; }
 
+# A fixed signing identity keeps macOS permissions across builds; see setup-signing.sh.
+identity="T3 Code Local Signing"
+if security find-identity -v -p codesigning | grep -q "\"${identity}\""; then
+  if ! codesign --force --deep --preserve-metadata=entitlements --sign "$identity" \
+    "$staging/${app_name}.app"; then
+    log "Signing with ${identity} failed; not replacing the app."
+    notify "Update not installed: signing failed."
+    exit 1
+  fi
+  log "Signed with ${identity}"
+else
+  log "No '${identity}' certificate; installing ad hoc signed, so macOS permissions reset."
+fi
+
 log "Quitting ${app_name}"
 osascript -e "quit app \"${app_name}\"" >/dev/null 2>&1 || true
 for _ in $(seq 1 60); do
