@@ -29,6 +29,10 @@ The build is versioned `<upstream version>-local.<date>.<n>` and lands in `relea
 
 With `--install`, `scripts/local/install-when-idle.sh` runs detached and checks every 30 seconds whether any thread in any project is running. Once all are idle it quits T3 Code, keeps the old app in `~/.t3/previous-app/`, installs the new one and starts it. It gives up after three hours of busy threads. Progress goes to `~/Library/Logs/t3-local-update.log`, and macOS shows a notification at the end.
 
+## Signing, so macOS permissions survive updates
+
+macOS ties privacy permissions such as App Management or Full Disk Access to the app's designated requirement. The build is only ad hoc signed, and an ad hoc requirement is the app's own hash, so every build looks like a new app and loses all grants. `scripts/local/setup-signing.sh` creates a self-signed certificate "T3 Code Local Signing" in the login keychain once (it asks for the login password to trust it), and the installer re-signs every build with it. After the first install signed this way, grant the permissions one last time.
+
 ## From a T3 Code thread
 
 An agent can run `t3-update --install` in a thread. The build runs in that thread; the install waits until the thread's own turn and every other running thread have finished, then restarts T3 Code. The agent should report the built version and stop, because its session ends with the restart.
