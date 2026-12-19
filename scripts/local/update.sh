@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Bring Dennis' fork up to date with upstream T3 Code and build a local desktop app.
-# Usage: scripts/local/update.sh [--install] [--now] [--skip-update]
+# Usage: scripts/local/update.sh [--install] [--now] [--skip-update] [--from-fork]
 #   --install      after the build, replace /Applications/T3 Code (Beta).app and restart it as soon as
 #                  no T3 Code thread is running. Safe to call from a T3 Code thread: the install runs
 #                  detached and waits until that thread's turn has ended too.
 #   --now          with --install, do not wait for running threads.
 #   --skip-update  build and install the current checkout without fetching upstream.
+#   --from-fork    take main as the fork (origin) has it instead of rebasing onto upstream and
+#                  pushing. For a second Mac, so only one Mac rewrites the fork. Default when
+#                  `git config t3update.source fork` is set in this checkout.
 set -euo pipefail
 
 # Resolve the checkout through a symlink such as ~/.local/bin/t3-update.
@@ -18,11 +21,14 @@ cd "$(dirname "$script")/../.."
 install=false
 now=false
 skip_update=false
+from_fork=false
+[[ "$(git config --get t3update.source || true)" == fork ]] && from_fork=true
 for arg in "$@"; do
   case "$arg" in
     --install) install=true ;;
     --now) now=true ;;
     --skip-update) skip_update=true ;;
+    --from-fork) from_fork=true ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -41,7 +47,13 @@ if [[ "$(git branch --show-current)" != "main" ]]; then
   exit 1
 fi
 
-if [[ "$skip_update" != true ]]; then
+if [[ "$skip_update" != true && "$from_fork" == true ]]; then
+  git fetch origin main
+  git branch -f "backup/pre-update-$(date +%Y%m%d-%H%M%S)" HEAD
+  # The other Mac force-pushes main after each rebase, so a merge or pull would never fit.
+  git reset --hard origin/main
+  vp i
+elif [[ "$skip_update" != true ]]; then
   git fetch upstream main
   git branch -f "backup/pre-update-$(date +%Y%m%d-%H%M%S)" HEAD
   echo "Upstream has $(git rev-list --count HEAD..upstream/main) new commits."
