@@ -17,6 +17,12 @@ cd "$(dirname "$script")/../.."
 
 # The desktop build compiles native helpers with Rust; rustup installs it outside the default PATH.
 [[ -d "$HOME/.cargo/bin" ]] && export PATH="$HOME/.cargo/bin:$PATH"
+# vp is a shell function from the Vite+ env file, which a non-interactive bash does not inherit.
+if ! command -v vp >/dev/null; then
+  for vp_env in "$PWD/.git/tools/vite-plus/env" "$HOME/.config/vite-plus/env"; do
+    [[ -f "$vp_env" ]] && { . "$vp_env"; break; }
+  done
+fi
 
 install=false
 now=false
