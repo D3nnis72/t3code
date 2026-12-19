@@ -62,6 +62,9 @@ while ls release/*"${base_version}-local.${day}.${n}"* >/dev/null 2>&1; do n=$((
 version="${base_version}-local.${day}.${n}"
 echo "Building T3 Code ${version}"
 T3CODE_DESKTOP_VERSION="$version" vp run dist:desktop:dmg:arm64
+# The build regenerates this stylesheet slightly differently from the committed copy and would
+# make the next run stop on "Working tree not clean".
+git checkout -- apps/desktop/src/preview/AnnotationStyles.generated.ts
 
 zip="$PWD/release/T3-Code-${version}-arm64.zip"
 [[ -f "$zip" ]] || { echo "Build finished but $zip is missing." >&2; exit 1; }
