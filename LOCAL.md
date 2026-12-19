@@ -23,7 +23,11 @@ t3-update --install --now          # do not wait for running threads
 t3-update --install --skip-update  # install the current checkout without fetching upstream
 ```
 
-To recreate the symlink: `ln -sf "$PWD/scripts/local/update.sh" ~/.local/bin/t3-update`.
+To recreate the symlink: `ln -sf "$PWD/scripts/local/update.sh" ~/.local/bin/t3-update`. On both Macs, mac-setup creates it.
+
+## Two Macs
+
+Only the MacBook Pro rebases and pushes the fork. If the MacBook Air did the same, it would produce its own rebased `main` with other commit ids, and its push would be rejected because the Pro's push changed the fork in the meantime. So the Air's checkout has `git config t3update.source fork`, and there `t3-update` takes `main` from the fork (`origin`) instead: it fetches, keeps the old state as a `backup/pre-update-*` branch, resets to `origin/main`, installs dependencies and builds. Run `t3-update` on the Pro first, then on the Air. `--from-fork` does the same once on any Mac.
 
 The build is versioned `<upstream version>-local.<date>.<n>` and lands in `release/` as a zip and dmg. It needs Rust (`rustup target add aarch64-apple-darwin`); the script puts `~/.cargo/bin` on `PATH` itself.
 
