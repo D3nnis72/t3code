@@ -82,7 +82,7 @@ main() {
   if [ "$command" != finish ]; then
     if git -C "$ROOT" merge-base --is-ancestor "$ref" "$BRANCH"; then
       if [ -f "$DIST/index.html" ] && [ -f "$STAMP" ] &&
-        [ "$(cat "$STAMP")" = "$(git -C "$ROOT" rev-parse "$BRANCH")" ]; then
+        git -C "$ROOT" diff --quiet "$(cat "$STAMP")" "$BRANCH" -- . ':!*.md' ':!.github' ':!scripts'; then
         say "Up to date: $BRANCH already has $ref and dist is built from it."
         return
       fi
