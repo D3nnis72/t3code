@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brings the refined-ui branch to the T3 Code version installed on this Mac, then rebuilds
+# Brings this fork to the T3 Code version installed on this Mac, then rebuilds
 # apps/web/dist, the folder the desktop app loads as its custom frontend.
 #
 #   scripts/refined-ui-update.sh          merge the installed version's tag, check, build
@@ -15,7 +15,7 @@
 # Exit codes: 0 done or up to date, 10 conflicts to resolve, 11 needs a person, other: a step failed.
 set -euo pipefail
 
-BRANCH=refined-ui
+BRANCH=main
 NEXT=refined-ui-next
 UPSTREAM=https://github.com/pingdotgg/t3code.git
 

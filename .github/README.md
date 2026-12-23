@@ -6,6 +6,29 @@ It gives the desktop app a quieter interface, and only replaces what the app sho
 
 ![Pull requests in the refined UI](./readme/refined-ui.webp)
 
+## Set it up with your agent
+
+Paste this into an agent running on the same computer as the desktop app, for example in a T3 Code thread.
+
+```text
+Set up the Refined UI frontend for my T3 Code desktop app from
+https://github.com/giovaborgogno/t3code (branch main). It is an unofficial fork.
+
+1. Read .github/README.md in that repository first and follow its "Use it" steps.
+2. Clone it to ~/t3code-refined-ui, or ask me where if that folder exists.
+   Don't touch any other T3 Code checkout, the installed app or ~/.t3.
+3. If Vite+ (`vp`) is missing, tell me what its installer does and ask before
+   running it.
+4. Install the dependencies, build apps/web, and check that
+   apps/web/dist/index.html exists. Don't start a server.
+5. Give me the full path of apps/web/dist and tell me to open
+   View > Use Custom Frontend… in the app, paste it, and choose Trust and Use.
+   Remind me that the frontend runs with the app's permissions, and that
+   View > Restore Bundled Frontend goes back.
+6. Then ask if I want a scheduled task that pulls and rebuilds it on workdays.
+   Create it only if I say yes.
+```
+
 ## What is different
 
 - **Sidebar**: threads grouped by day, one line each, without project and machine names.
@@ -20,8 +43,8 @@ You need the [T3 Code desktop app](https://t3.codes/download), ideally Nightly, 
 1. Install [Vite+](https://viteplus.dev/guide/), then build the frontend.
 
    ```sh
-   git clone --filter=blob:none -b refined-ui https://github.com/giovaborgogno/t3code.git
-   cd t3code
+   git clone --filter=blob:none https://github.com/giovaborgogno/t3code.git ~/t3code-refined-ui
+   cd ~/t3code-refined-ui
    vp i
    cd apps/web
    vp build
@@ -33,7 +56,7 @@ A custom frontend runs with the desktop app's permissions: it can read your conv
 
 ## Update it
 
-When this branch has something new, pull it and build again. The window reloads by itself.
+When this fork has something new, pull it and build again from the root of your clone. The window reloads by itself.
 
 ```sh
 git pull && vp i && cd apps/web && vp build
