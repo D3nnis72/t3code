@@ -38,7 +38,7 @@ https://github.com/giovaborgogno/t3code (branch main). It is an unofficial fork.
 
 ## Use it
 
-You need the [T3 Code desktop app](https://t3.codes/download), ideally Nightly, since this follows its versions.
+You need the [T3 Code desktop app](https://t3.codes/download), ideally Nightly, since this follows its versions, and about 6 GB of free disk space.
 
 1. Install [Vite+](https://viteplus.dev/guide/), then build the frontend.
 
