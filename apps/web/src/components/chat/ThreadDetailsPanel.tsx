@@ -203,10 +203,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       {(density) => {
         // Section flags follow the rows that will render, so no empty section steals the divider rule.
         const show = {
-          environment: density === "full" && visible.environment,
+          environment:
+            density === "full" && visible.environment && props.availableEnvironments.length > 1,
           workspace: density === "full" && visible.workspace,
           openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
-          scripts: visible.scripts && props.activeProjectScripts !== undefined,
+          scripts:
+            visible.scripts &&
+            (props.activeProjectScripts ?? []).length + t3File.scripts.length > 0,
           branch: offersGit && folderIsRepo && visible.branch,
           // Without a branch selector, linked pull requests and issues still need somewhere to show.
           pullRequests: !(offersGit && folderIsRepo) && visible.branch,

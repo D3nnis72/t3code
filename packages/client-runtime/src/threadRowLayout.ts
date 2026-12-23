@@ -125,11 +125,16 @@ export function resolveSidebarRowLayout(
       if (token) place(line, token);
     }
   }
-  // Items a saved layout never mentions, such as ones added later, take their default line.
+  // Items a saved layout never mentions, such as ones added later, take their default line. A
+  // layout with a line of details takes new traits there, so they never crowd its title.
+  const detailsLine = hasStored && layout.bottom.length > 0 ? "bottom" : "top";
   for (const line of SIDEBAR_ROW_LINES) {
     for (const value of defaults[line]) {
       const token = parseToken(value);
-      if (token && token.id !== "spacer") place(line, token);
+      if (token && token.id !== "spacer") {
+        const isTrait = line === "top" && token.id !== "title" && token.id !== "time";
+        place(isTrait ? detailsLine : line, token);
+      }
     }
   }
   return layout;
@@ -158,7 +163,12 @@ export function isDefaultSidebarRowLayout(
   const expected = storedLines(resolveSidebarRowLayout({}, defaults));
   return (
     stored.keep.join() === expected.keep.join() &&
-    SIDEBAR_ROW_LINES.every((line) => stored[line].join() === expected[line].join())
+    SIDEBAR_ROW_LINES.every((line) =>
+      // Hidden items have no order.
+      line === "hidden"
+        ? [...stored.hidden].sort().join() === [...expected.hidden].sort().join()
+        : stored[line].join() === expected[line].join(),
+    )
   );
 }
 
@@ -212,6 +222,34 @@ export function moveSidebarRowToken(
   if (found.token.id === "spacer" && line === "hidden") return next;
   next[line].splice(Math.max(0, Math.min(index, next[line].length)), 0, found.token);
   return next;
+}
+
+const SHOWN_ITEM_ORDER: Readonly<Record<"top" | "bottom", ReadonlyArray<SidebarRowItemId>>> = {
+  top: [
+    "projectIcon",
+    "title",
+    "agents",
+    "terminals",
+    "subagents",
+    "pullRequest",
+    "issues",
+    "time",
+  ],
+  bottom: ["projectName", "environment", "branch"],
+};
+
+/** Shows a hidden item in its usual place, or hides it. An item already shown stays where it is. */
+export function setSidebarRowItemShown(
+  layout: SidebarRowLayout,
+  id: SidebarRowItemId,
+  shown: boolean,
+): SidebarRowLayout {
+  if (!shown) return moveSidebarRowToken(layout, id, "hidden", Number.POSITIVE_INFINITY);
+  if (!layout.hidden.some((token) => token.id === id)) return layout;
+  const line = SHOWN_ITEM_ORDER.bottom.includes(id) ? "bottom" : "top";
+  const order = SHOWN_ITEM_ORDER[line];
+  const next = layout[line].findIndex((token) => order.indexOf(token.id) > order.indexOf(id));
+  return moveSidebarRowToken(layout, id, line, next < 0 ? Number.POSITIVE_INFINITY : next);
 }
 
 export function setSidebarRowTokenForm(

@@ -392,7 +392,7 @@ function ConfigureStep({
       <DialogPanel>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
           <section className="flex-1 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {gt({ context: "source browser profile" })`From`}
             </p>
             {source.profiles.map((profile) => (
@@ -410,7 +410,7 @@ function ConfigureStep({
             <ArrowRightIcon className="hidden size-4 sm:block" />
           </div>
           <section className="flex-1 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {gt({ context: "destination profile" })`Into`}
             </p>
             {canCreateProfile ? (
@@ -612,7 +612,7 @@ function DoneStep({
       </DialogHeader>
       {skippedDomains.length > 0 ? (
         <DialogPanel>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             {gt({ context: "heading, cookie domains that were skipped" })`Skipped`}
           </p>
           <p className="mt-1 text-sm text-foreground">{formatSkippedDomains(skippedDomains, m)}</p>

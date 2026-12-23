@@ -1845,7 +1845,9 @@ function CheckoutGitActionsControl({
                   {changesBaseLabel}
                 </SharedTooltipTrigger>
               ) : null}
-              {resolvedChangesTotals ? (
+              {resolvedChangesTotals &&
+              changesTotals.insertions + changesTotals.deletions ===
+                0 ? null : resolvedChangesTotals ? (
                 <span
                   role="group"
                   aria-label={gt`${{ additions: changesTotals.insertions }} additions, ${{ deletions: changesTotals.deletions }} deletions`}

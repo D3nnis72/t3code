@@ -485,9 +485,17 @@ export function AppSidebarLayout({
       >
         {showSidebar ? (
           <>
+            {isElectron ? (
+              // The frame above the page panel, which its own draggable header doesn't reach.
+              <div
+                aria-hidden
+                className="drag-region fixed inset-x-0 top-0 h-(--workspace-frame-gap)"
+              />
+            ) : null}
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
               side="left"
+              variant="inset"
               collapsible="offcanvas"
               data-app-sidebar=""
               {...sidebarArea}

@@ -7,11 +7,10 @@ import {
   type IssueListState,
   type ProjectId,
 } from "@t3tools/contracts";
-import { FolderGit2Icon, LayersIcon, ListFilterIcon, TagIcon, UserIcon } from "lucide-react";
+import { FolderGit2Icon, LayersIcon, TagIcon, UserIcon } from "lucide-react";
 import { T, useGT, plural, part } from "gt-react";
 import { useState, type ReactNode } from "react";
 
-import { Button } from "~/components/ui/button";
 import {
   Menu,
   MenuCheckboxItem,
@@ -24,7 +23,6 @@ import {
   MenuSub,
   MenuSubPopup,
   MenuSubTrigger,
-  MenuTrigger,
 } from "~/components/ui/menu";
 import { useIssueFilterCandidates } from "~/state/issues";
 import { useDebouncedValue } from "~/state/queries";
@@ -34,6 +32,7 @@ import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 
 import {
   PullRequestFilterRadioSubmenu,
+  PullRequestFiltersTrigger,
   pullRequestProjectKey,
   type PullRequestFilterOption,
 } from "../pullRequest/PullRequestListFilters";
@@ -65,7 +64,6 @@ export function IssueFiltersMenu(props: {
   const [open, setOpen] = useState(false);
   const count = [
     props.state !== "open",
-    props.involvement !== "all",
     props.hiddenProjects.size > 0,
     props.assignee,
     ...props.labels,
@@ -74,17 +72,7 @@ export function IssueFiltersMenu(props: {
   const scopes = open ? props.scopes : [];
   return (
     <Menu onOpenChange={setOpen}>
-      <MenuTrigger render={<Button variant="outline" />}>
-        <ListFilterIcon className="size-4" />
-        <span>
-          <T>Filters</T>
-        </span>
-        {count > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
-            {count}
-          </span>
-        ) : null}
-      </MenuTrigger>
+      <PullRequestFiltersTrigger count={count} />
       <MenuPopup align="end" side="bottom">
         <PullRequestFilterRadioSubmenu
           label={gt({ context: "issue state filter" })`State`}

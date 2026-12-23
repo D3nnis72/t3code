@@ -78,6 +78,7 @@ import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issue
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
 import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
+import { PullRequestListToolbar } from "../pullRequest/PullRequestListToolbar";
 import { PullRequestsUnavailableState } from "~/components/pullRequest/PullRequestsUnavailableState";
 import { RightPanelTabs, type RightPanelTabsHandle } from "~/components/RightPanelTabs";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/WorkspaceBreadcrumb";
@@ -85,7 +86,6 @@ import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { PanelLayoutControls } from "~/components/chat/PanelLayoutControls";
 import { Button } from "~/components/ui/button";
-import { Separator } from "~/components/ui/separator";
 import {
   Empty,
   EmptyContent,
@@ -142,10 +142,10 @@ const STATE_TABS = [
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueListState>>>;
 
 const INVOLVEMENT_TABS = [
-  { value: "all", label: msg({ context: "issue filter" })`Everyone`, Icon: UsersIcon },
-  { value: "assigned", label: msg("Assigned to me"), Icon: UserCheckIcon },
-  { value: "authored", label: msg("Opened by me"), Icon: PenLineIcon },
-  { value: "mentioned", label: msg("Mentioning me"), Icon: AtSignIcon },
+  { value: "all", label: msg({ context: "issue filter" })`All`, Icon: UsersIcon },
+  { value: "assigned", label: msg({ context: "issue filter" })`Assigned`, Icon: UserCheckIcon },
+  { value: "authored", label: msg({ context: "issue filter" })`Authored`, Icon: PenLineIcon },
+  { value: "mentioned", label: msg({ context: "issue filter" })`Mentioned`, Icon: AtSignIcon },
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueInvolvement>>>;
 
 const SORT_OPTIONS = [
@@ -680,9 +680,8 @@ export function IssuesPage() {
         const presentation = issueTrackerPresentation(group.tracker.tracker);
         const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
-          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-1">
-            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-muted-foreground">
-              <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
+          <section key={issueTrackerKey(group.tracker)} className="flex flex-col">
+            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 pb-1.5 text-xs font-medium text-muted-foreground">
               <span className="shrink-0">{presentation.providerName}</span>
               <span className="min-w-0 truncate font-normal">
                 {presentation.providerName.toLowerCase() !== group.tracker.host
@@ -722,22 +721,17 @@ export function IssuesPage() {
                 )}
               </p>
             ) : null}
-            {group.rows.map((row, index) => {
+            {group.rows.map((row) => {
               return (
-                <Fragment key={`${row.environmentId}:${issueEntryKey(row)}`}>
-                  {index > 0 ? <Separator /> : null}
-                  <IssueRow
-                    entry={row}
-                    selected={row === panelListEntry}
-                    showScope={showScope}
-                    showTracker={showTracker}
-                    {...(capableEnvironments.length > 1 && environmentLabels.has(row.environmentId)
-                      ? { environmentLabel: environmentLabels.get(row.environmentId) }
-                      : {})}
-                    onSelect={selectEntry}
-                    onIntent={prefetchEntry}
-                  />
-                </Fragment>
+                <IssueRow
+                  key={`${row.environmentId}:${issueEntryKey(row)}`}
+                  entry={row}
+                  selected={row === panelListEntry}
+                  showScope={showScope}
+                  showTracker={showTracker}
+                  onSelect={selectEntry}
+                  onIntent={prefetchEntry}
+                />
               );
             })}
             {group.more.map((environmentId) => {
@@ -817,9 +811,13 @@ export function IssuesPage() {
           </WorkspacePageHeader>
 
           <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
-            <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
+            <WorkspacePageContainer width="expanded" className="min-h-full gap-5 pt-4">
+              <PullRequestListToolbar
+                label={gt`Filter by involvement`}
+                value={search.who}
+                options={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
+                onChange={(who) => updateSearch({ who })}
+                search={
                   <PullRequestSearchInput
                     value={search.q ?? ""}
                     label={gt`Search issues`}
@@ -831,12 +829,12 @@ export function IssuesPage() {
                     onChange={updateQuery}
                     onSubmit={updateQuery}
                   />
-                </div>
+                }
+              >
                 <PullRequestCompactFilterMenu
                   label={gt`Sort issues`}
                   triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-                  triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
-                  outlined
+                  iconOnly
                   value={search.order ?? "updated"}
                   options={resolveFilterOptions(SORT_OPTIONS, resolve)}
                   onChange={(order) =>
@@ -876,7 +874,7 @@ export function IssuesPage() {
                     })
                   }
                 />
-                {hostOptions.length > 1 ? (
+                {hostOptions.length > 2 || search.host !== undefined ? (
                   <FilterMenu
                     label={gt`Filter by tracker`}
                     value={search.host ?? ""}
@@ -885,15 +883,15 @@ export function IssuesPage() {
                   />
                 ) : null}
                 <Button
-                  size="icon"
-                  variant="outline"
+                  size="icon-sm"
+                  variant="ghost-muted"
                   aria-label={gt`Refresh issues`}
                   onClick={list.refresh}
                   disabled={list.isPending}
                 >
                   <RefreshIcon size="md" refreshing={list.isPending} />
                 </Button>
-              </div>
+              </PullRequestListToolbar>
               {listBody}
             </WorkspacePageContainer>
           </div>
@@ -1031,7 +1029,10 @@ function FilterMenu<Value extends string>({
   if (!current) return null;
   return (
     <Menu>
-      <MenuTrigger aria-label={`${label}: ${current.label}`} render={<Button variant="outline" />}>
+      <MenuTrigger
+        aria-label={`${label}: ${current.label}`}
+        render={<Button variant="ghost-muted" size="sm" />}
+      >
         <PullRequestFilterOptionIcon option={current} />
         <span className="truncate">{current.label}</span>
       </MenuTrigger>

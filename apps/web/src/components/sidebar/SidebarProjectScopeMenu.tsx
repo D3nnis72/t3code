@@ -6,7 +6,7 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import { CheckIcon, FolderIcon, FolderPlusIcon, MonitorIcon, SettingsIcon } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -39,6 +39,7 @@ import {
 } from "../ui/combobox";
 import { TooltipScrollDismissArea } from "../ui/tooltip";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
+import { SidebarViewMenu } from "./SidebarViewMenu";
 
 const ALL_PROJECTS_SCOPE_VALUE = "all";
 
@@ -132,6 +133,7 @@ export function SidebarProjectScopeMenu({
   });
   const [popupMounted, setPopupMounted] = useState(false);
   const hasPopupContent = menuState.open || popupMounted;
+  const viewButtonRef = useRef<HTMLButtonElement>(null);
   const baseFilter = ComboboxPrimitive.useFilter();
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
   const combobox = useVirtualizedCombobox();
@@ -215,6 +217,12 @@ export function SidebarProjectScopeMenu({
     }
   };
 
+  const openPicker = () => {
+    suppressNextScopeChangeRef.current = false;
+    setPopupMounted(true);
+    dispatchMenu({ type: "open-changed", open: true });
+  };
+
   const listExtraData = {
     projectScopeKeys,
     showProjectEnvironments,
@@ -235,10 +243,10 @@ export function SidebarProjectScopeMenu({
       onOpenChange={(open, eventDetails) => {
         if (eventDetails.isCanceled) return;
         if (open) {
-          suppressNextScopeChangeRef.current = false;
-          setPopupMounted(true);
+          openPicker();
+          return;
         }
-        if (!open) combobox.clearHighlight();
+        combobox.clearHighlight();
         dispatchMenu({ type: "open-changed", open });
       }}
       onOpenChangeComplete={(open) => {
@@ -268,57 +276,73 @@ export function SidebarProjectScopeMenu({
         commitKeySelection(key);
       }}
     >
-      <ComboboxTrigger
-        render={
-          <SidebarHeaderIconButton
-            label={
-              filtered
-                ? gt`${{ projects: projectLabel }} · ${{ environments: environmentLabel }}`
-                : projectLabel
-            }
-          />
-        }
-      >
-        {scopedProjectGroups.length > 1 ? (
-          <span className="flex shrink-0">
-            {scopedProjectGroups.slice(0, 2).map((project, index) => (
-              <span
-                key={project.projectKey}
-                className={
-                  index === 0 ? "flex" : "-ml-1 flex rounded-[25%] bg-sidebar ring-2 ring-sidebar"
-                }
-              >
-                <ProjectFavicon
-                  project={project}
-                  fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
-                  className="size-3.5"
-                />
-              </span>
-            ))}
-          </span>
-        ) : scopedProjectGroups[0] ? (
-          <span className="flex shrink-0">
-            <ProjectFavicon
-              project={scopedProjectGroups[0]}
-              fallbackProjects={groupIconFallbacks(
-                scopedProjectGroups[0].memberProjects,
-                scopedProjectGroups[0],
-              )}
-              className="size-4"
+      {/* Names what narrows the list, and is gone when nothing does. */}
+      {filtered || scopedProjectGroups.length > 0 ? (
+        <ComboboxTrigger
+          render={
+            <SidebarHeaderIconButton
+              label={
+                filtered
+                  ? gt`${{ projects: projectLabel }} · ${{ environments: environmentLabel }}`
+                  : projectLabel
+              }
             />
-          </span>
-        ) : (
-          <ListFilterIcon className="size-4" />
-        )}
-        {filtered ? (
-          <span
-            aria-hidden
-            className="absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-sidebar"
-          />
-        ) : null}
-      </ComboboxTrigger>
+          }
+        >
+          {scopedProjectGroups.length > 1 ? (
+            <span className="flex shrink-0">
+              {scopedProjectGroups.slice(0, 2).map((project, index) => (
+                <span
+                  key={project.projectKey}
+                  className={
+                    index === 0 ? "flex" : "-ml-1 flex rounded-[25%] bg-sidebar ring-2 ring-sidebar"
+                  }
+                >
+                  <ProjectFavicon
+                    project={project}
+                    fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
+                    className="size-3.5"
+                  />
+                </span>
+              ))}
+            </span>
+          ) : scopedProjectGroups[0] ? (
+            <span className="flex shrink-0">
+              <ProjectFavicon
+                project={scopedProjectGroups[0]}
+                fallbackProjects={groupIconFallbacks(
+                  scopedProjectGroups[0].memberProjects,
+                  scopedProjectGroups[0],
+                )}
+                className="size-4"
+              />
+            </span>
+          ) : (
+            <MonitorIcon className="size-4" />
+          )}
+          {filtered ? (
+            <span
+              aria-hidden
+              className="absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-sidebar"
+            />
+          ) : null}
+        </ComboboxTrigger>
+      ) : null}
+      <SidebarViewMenu
+        buttonRef={viewButtonRef}
+        hasEnvironments={environments.length > 1}
+        projectsDetail={
+          scopedProjectGroups.length > 0
+            ? scopedProjectGroups.map((project) => project.displayName).join(", ")
+            : filtered
+              ? environmentLabel
+              : gt({ context: "all projects are listed" })`All`
+        }
+        onOpenProjects={openPicker}
+      />
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
       <ComboboxPopup
+        anchor={viewButtonRef}
         maxHeight={showEnvironmentFilter ? "available" : "default"}
         aria-label={gt`Projects`}
         align="start"

@@ -110,6 +110,32 @@ export function SidebarDragBoundary(props: {
   );
 }
 
+/** Heads a section of the grouped list. Nothing drops on it, so it is not part of sorting. */
+export function SidebarThreadSectionHeader(props: {
+  label: string;
+  count: number;
+  row?: string;
+  expanded?: boolean;
+  onToggle?: () => void;
+}) {
+  return (
+    <li
+      data-thread-selection-safe
+      data-testid="sidebar-thread-section"
+      className="mx-0.5 mt-2 h-8 list-none first:mt-0"
+    >
+      <CollapsibleSectionHeader
+        data-sidebar-row={props.row}
+        onClick={props.onToggle}
+        expanded={props.expanded}
+        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+      >
+        {props.label}
+      </CollapsibleSectionHeader>
+    </li>
+  );
+}
+
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;

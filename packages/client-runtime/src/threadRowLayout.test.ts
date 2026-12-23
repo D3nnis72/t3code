@@ -6,6 +6,7 @@ import {
   moveSidebarRowToken,
   newestAgentSidebarRowLayout,
   resolveSidebarRowLayout,
+  setSidebarRowItemShown,
   setSidebarRowLineKept,
   setSidebarRowTokenForm,
   SIDEBAR_ROW_ITEMS,
@@ -35,6 +36,28 @@ describe("stored thread row layouts", () => {
     expect(layout.hidden.map((token) => token.id)).not.toContain("title");
     expect(layout.keepLines).toEqual([]);
     expect(resolveSidebarRowLayout(storedSidebarRowLayout(layout))).toEqual(layout);
+  });
+});
+
+describe("showing and hiding an item", () => {
+  it("puts where a thread lives on a line of its own, and its traits beside the title", () => {
+    let layout = resolveSidebarRowLayout({});
+    expect(layout.bottom).toEqual([]);
+    for (const id of ["branch", "projectName", "agents", "projectIcon"] as const) {
+      layout = setSidebarRowItemShown(layout, id, true);
+    }
+    expect(ids(layout.bottom)).toEqual(["projectName", "branch"]);
+    expect(ids(layout.top)?.slice(0, 3)).toEqual(["projectIcon", "title", "agents"]);
+    expect(ids(layout.top)?.at(-1)).toBe("time");
+  });
+
+  it("counts as the default again once every change is undone, in any order", () => {
+    let layout = resolveSidebarRowLayout({});
+    layout = setSidebarRowItemShown(layout, "projectName", true);
+    layout = setSidebarRowItemShown(layout, "issues", false);
+    layout = setSidebarRowItemShown(layout, "projectName", false);
+    layout = setSidebarRowItemShown(layout, "issues", true);
+    expect(storedSidebarRowLayout(layout)).toEqual({});
   });
 });
 

@@ -398,6 +398,16 @@ export function useMergedSettings<T = UnifiedSettings>(
   });
 }
 
+/**
+ * Clients save every setting, so most hold "artwork", the old default, without having chosen it.
+ * It reads as the pill; artwork shows for people who pick a channel's art by name.
+ */
+export function savedEnvironmentIdentificationMode(
+  mode: EnvironmentIdentificationMode,
+): Exclude<EnvironmentIdentificationMode, "artwork"> {
+  return mode === "artwork" ? "pill" : mode;
+}
+
 function resolveEnvironmentIdentificationMode(input: {
   mode: EnvironmentIdentificationMode;
   settingsHydrated: boolean;
@@ -405,10 +415,9 @@ function resolveEnvironmentIdentificationMode(input: {
   paletteThemeAllowsArtwork?: boolean;
 }): EnvironmentIdentificationMode {
   if (!input.settingsHydrated) return "none";
-  const isArtwork = input.mode !== "pill" && input.mode !== "none";
-  return input.paletteThemeActive && !input.paletteThemeAllowsArtwork && isArtwork
-    ? "pill"
-    : input.mode;
+  const mode = savedEnvironmentIdentificationMode(input.mode);
+  const isArtwork = mode !== "pill" && mode !== "none";
+  return input.paletteThemeActive && !input.paletteThemeAllowsArtwork && isArtwork ? "pill" : mode;
 }
 
 export function useEnvironmentIdentificationMode(): EnvironmentIdentificationMode {

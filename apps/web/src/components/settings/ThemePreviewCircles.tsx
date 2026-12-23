@@ -1,10 +1,7 @@
 import { useGT } from "gt-react";
 import { MoonIcon, SunIcon } from "lucide-react";
 import type { CSSProperties } from "react";
-import {
-  STANDARD_THEME_PREVIEW_COLORS as SHARED_STANDARD_THEME_PREVIEW_COLORS,
-  THEME_PREVIEW_RENDER_SPECS,
-} from "@t3tools/shared/themePreview";
+import { THEME_PREVIEW_RENDER_SPECS } from "@t3tools/shared/themePreview";
 import { cn } from "../../lib/utils";
 import {
   getThemeColorsForMode,
@@ -41,18 +38,22 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
   Readonly<Record<ThemePreviewRole, string>>
 > = {
   light: {
-    sidebar: "#fafafa",
+    sidebar: "#f6f6f7",
     surface: "#ffffff",
-    accentSurface: "#f4f4f5",
+    accentSurface: "#f1f1f3",
     messageSurface: "#e4e4e7",
-    ...SHARED_STANDARD_THEME_PREVIEW_COLORS.light,
+    canvas: "#ffffff",
+    accent: "#e4e4e7",
+    messageAction: "#1b1b1e",
   },
   dark: {
-    sidebar: "#0f0f10",
-    surface: "#121212",
+    sidebar: "#0c0c0d",
+    surface: "#121213",
     accentSurface: "#27272a",
     messageSurface: "#27272a",
-    ...SHARED_STANDARD_THEME_PREVIEW_COLORS.dark,
+    canvas: "#121213",
+    accent: "#27272a",
+    messageAction: "#e8e8ea",
   },
 };
 

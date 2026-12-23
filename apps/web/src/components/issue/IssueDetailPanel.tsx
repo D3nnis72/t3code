@@ -31,14 +31,7 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { formatCount } from "@t3tools/shared/usageFormat";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ExternalLinkIcon,
-  TagIcon,
-  UserPlusIcon,
-  UsersIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ExternalLinkIcon, TagIcon, UserPlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -63,12 +56,16 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { LRUCache } from "~/lib/lruCache";
-import { PullRequestMetaRow, PullRequestSection } from "../pullRequest/PullRequestSummaryTab";
+import { PullRequestSection } from "../pullRequest/PullRequestSummaryTab";
 import { holdScrollTop } from "../pullRequest/holdLinkedNodeInView";
 import { toastManager } from "../ui/toast";
 import { PullRequestCandidatePicker } from "../pullRequest/PullRequestCandidatePicker";
 import { PullRequestCommentBody } from "../pullRequest/PullRequestCommentBody";
-import { PullRequestDetailTitleRow } from "../pullRequest/PullRequestDetailLayout";
+import {
+  PullRequestDetailTitle,
+  PullRequestDetailTitleRow,
+  PullRequestMetaRow,
+} from "../pullRequest/PullRequestDetailLayout";
 import { PullRequestEditButton } from "../pullRequest/PullRequestEditButton";
 import {
   PullRequestMarkdown,
@@ -732,7 +729,7 @@ export function IssueDetailPanel({
               {detail.scope}
             </span>
             <InlineButton
-              className={cn("shrink-0 font-medium", currentState.toneClassName)}
+              className="shrink-0 font-medium text-muted-foreground hover:text-foreground"
               aria-label={gt`Open ${{ issue: detail.displayKey }} on ${{ provider: tracker.providerName }}`}
               render={<a href={detail.url} target="_blank" rel="noopener noreferrer" />}
               onClick={(event) => {
@@ -819,13 +816,8 @@ export function IssueDetailPanel({
               </Button>
             </form>
           ) : (
-            <PullRequestDetailTitleRow className="group mt-1 gap-1">
-              <h2
-                className="min-w-0 flex-1 text-base font-semibold leading-snug"
-                dir={textDirection(detail.title)}
-              >
-                {detail.title}
-              </h2>
+            <PullRequestDetailTitleRow className="group mt-2 gap-1">
+              <PullRequestDetailTitle as="h2" title={detail.title} />
               {canEdit ? (
                 <PullRequestEditButton
                   ref={editTitleButtonRef}
@@ -916,7 +908,7 @@ export function IssueDetailPanel({
         </PullRequestSection>
 
         <div className="space-y-2 px-4 pb-3">
-          <PullRequestMetaRow icon={<TagIcon className="size-3.5" />} label={gt`Labels`}>
+          <PullRequestMetaRow label={gt`Labels`}>
             <span className="flex min-w-0 flex-wrap items-center gap-1">
               {detail.labels.length === 0 ? (
                 <span className="text-muted-foreground">
@@ -945,7 +937,7 @@ export function IssueDetailPanel({
               ) : null}
             </span>
           </PullRequestMetaRow>
-          <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Assignees`}>
+          <PullRequestMetaRow label={gt`Assignees`}>
             <span className="flex min-w-0 flex-wrap items-center gap-1.5">
               {detail.assignees.length === 0 ? (
                 <span className="text-muted-foreground">

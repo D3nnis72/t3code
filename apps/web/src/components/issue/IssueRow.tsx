@@ -9,13 +9,12 @@ import { cn } from "~/lib/utils";
 import {
   PULL_REQUEST_PAGE_ROW_CLASS,
   PULL_REQUEST_ROW_CLASS,
-  PULL_REQUEST_ROW_NUMBER_CLASS,
-  PullRequestRowAuthor,
-  PullRequestRowLines,
+  PULL_REQUEST_PAGE_ROW_NUMBER_CLASS,
+  PullRequestPageRowLine,
 } from "../pullRequest/PullRequestListRow";
 import {
-  PullRequestLabelChip,
   PullRequestActorAvatar,
+  PullRequestActorLabel,
 } from "../pullRequest/pullRequestPresentation";
 import { IssueStateGlyph, issueTrackerPresentation } from "./issuePresentation";
 
@@ -30,7 +29,6 @@ function IssueRowImpl({
   selected,
   showScope,
   showTracker,
-  environmentLabel,
   onSelect,
   onIntent,
 }: {
@@ -40,8 +38,6 @@ function IssueRowImpl({
   showScope: boolean;
   /** Only when the list spans more than one tracker or host. */
   showTracker: boolean;
-  /** Names the server this row was read from, where the list spans more than one. */
-  environmentLabel?: string | undefined;
   onSelect: (entry: IssueRowTarget) => void;
   onIntent?: (entry: IssueRowTarget | null) => void;
 }) {
@@ -50,7 +46,7 @@ function IssueRowImpl({
   return (
     <div
       className={cn(
-        "flex items-center rounded-md [content-visibility:auto] [contain-intrinsic-block-size:56.5px]",
+        "flex items-center rounded-md [content-visibility:auto] [contain-intrinsic-block-size:36px]",
         // The browser anchors scrolling on the selected row; a write that moves it to the top
         // would drag the list there with it.
         selected
@@ -70,20 +66,25 @@ function IssueRowImpl({
         onBlur={(event) => {
           if (!event.currentTarget.matches(":hover")) onIntent?.(null);
         }}
-        className={cn(
-          PULL_REQUEST_ROW_CLASS,
-          PULL_REQUEST_PAGE_ROW_CLASS,
-          "@container/issue-row-meta",
-        )}
+        className={cn(PULL_REQUEST_ROW_CLASS, PULL_REQUEST_PAGE_ROW_CLASS)}
       >
         <IssueStateGlyph state={entry.state} />
-        <PullRequestRowLines
-          number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{entry.displayKey}</span>}
+        <PullRequestPageRowLine
+          number={<span className={PULL_REQUEST_PAGE_ROW_NUMBER_CLASS}>{entry.displayKey}</span>}
           title={entry.title}
-          status={
+          details={
             <>
+              {showScope ? (
+                <span className="hidden max-w-48 truncate @xl/page-row:inline">{entry.scope}</span>
+              ) : null}
+              {showTracker ? (
+                <span className="inline-flex shrink-0">
+                  <tracker.Icon aria-hidden className="size-3.5" />
+                  <span className="sr-only">{tracker.providerName}</span>
+                </span>
+              ) : null}
               {entry.assignees.length > 0 ? (
-                <span className="flex items-center -space-x-1">
+                <span className="hidden items-center -space-x-1 @md/page-row:flex">
                   {entry.assignees.slice(0, 3).map((assignee) => (
                     <PullRequestActorAvatar
                       key={assignee.login}
@@ -94,43 +95,17 @@ function IssueRowImpl({
                 </span>
               ) : null}
               {entry.commentCount > 0 ? (
-                <span className="inline-flex items-center gap-0.5 tabular-nums">
-                  <MessageSquareIcon aria-hidden className="size-3" />
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <MessageSquareIcon aria-hidden className="size-3.5" />
                   {formatCount(entry.commentCount, locale)}
                 </span>
               ) : null}
-            </>
-          }
-          meta={
-            <>
-              <PullRequestRowAuthor actor={entry.author} />
-              {showTracker ? (
-                <span className="inline-flex shrink-0 items-center gap-1">
-                  <tracker.Icon aria-hidden className="size-3" />
-                  <span className="sr-only">{tracker.providerName}</span>
-                </span>
-              ) : null}
-              {showScope ? <span className="truncate">{entry.scope}</span> : null}
-              {environmentLabel ? (
-                <span dir="auto" className="truncate">
-                  {environmentLabel}
-                </span>
-              ) : null}
-              {entry.labels.length > 0 ? (
-                <span className="hidden min-w-0 items-center gap-1 @xl/issue-row-meta:flex">
-                  {entry.labels.slice(0, 3).map((label, index) => (
-                    <PullRequestLabelChip key={label.name} label={label}>
-                      {index === 2 && entry.labels.length > 3 ? (
-                        <span className="shrink-0">+{entry.labels.length - 3}</span>
-                      ) : null}
-                    </PullRequestLabelChip>
-                  ))}
-                </span>
-              ) : null}
+              <span className="hidden @md/page-row:flex">
+                <PullRequestActorLabel actor={entry.author} variant="avatar" />
+              </span>
             </>
           }
           updatedAt={entry.updatedAt}
-          layout="page"
         />
       </button>
     </div>

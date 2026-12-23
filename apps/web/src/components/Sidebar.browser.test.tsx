@@ -99,6 +99,16 @@ vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeFooter: () => null,
 }));
 
+// The list without sections: threads keep the order they are dragged to, and work shows on a shelf.
+const HAND_ORDERED_SETTINGS = { ...DEFAULT_CLIENT_SETTINGS, sidebarGroupBy: "none" as const };
+
+__setClientSettingsForTests(HAND_ORDERED_SETTINGS);
+
+async function openProjectPicker() {
+  await page.getByRole("button", { name: "Thread list options" }).click();
+  await page.getByRole("menuitem", { name: /^Projects/ }).click();
+}
+
 function project(id: string): Project {
   return {
     id: ProjectId.make(id),
@@ -122,7 +132,7 @@ describe("sidebar header new thread", () => {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
+      ...HAND_ORDERED_SETTINGS,
       boringSidebarEnabled: scenario.mode === "boring",
     });
     const projects = [project("active"), project("idle")].slice(0, scenario.count);
@@ -202,7 +212,7 @@ it("hides and restores an environment's threads and drafts from the project pick
   const remoteThread = screen.getByText("Thread 1").first();
   await expect.element(draft).toBeInTheDocument();
   await expect.element(remoteThread).toBeInTheDocument();
-  await screen.getByRole("combobox", { name: "Projects", exact: true }).click();
+  await openProjectPicker();
   await page.getByRole("button", { name: "All environments" }).click();
   await page.getByRole("checkbox", { name: "Studio" }).click();
   await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
@@ -254,7 +264,7 @@ describe("sidebar numbered jumps", () => {
     stack.defer(() => useComposerDraftStore.setState(initial, true));
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests(HAND_ORDERED_SETTINGS);
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const web = project("web");
     vi.mocked(useProjects).mockReturnValue([web]);
@@ -316,6 +326,67 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
     title: `Thread ${index}`,
   });
 }
+
+it("groups threads by day with running ones folded below, closes a day, and shows rows by project from the options menu", async () => {
+  const web = project("web");
+  using stack = new DisposableStack();
+  stack.defer(() => __setClientSettingsForTests(HAND_ORDERED_SETTINGS));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  for (const key of ["t3code:sidebar:collapsed-sections", "t3code:sidebar:working-expanded"]) {
+    localStorage.removeItem(key);
+    stack.defer(() => localStorage.removeItem(key));
+  }
+  // Any day from today on counts as today.
+  const now = "2999-01-01T00:00:00.000Z";
+  // An open thread would keep its row in a closed section.
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useProjects).mockReturnValue([web]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    { ...threadShell(web.id, 0), createdAt: now, updatedAt: now },
+    threadShell(web.id, 1),
+    {
+      ...threadShell(web.id, 2),
+      createdAt: now,
+      updatedAt: now,
+      runtime: {
+        status: "running",
+        activeRunId: RunId.make("run-2"),
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerName: "codex",
+        lastError: null,
+        updatedAt: now,
+      },
+    },
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const working = screen.getByRole("button", { name: /^Working\s*1$/ });
+  await expect.element(working).toHaveAttribute("aria-expanded", "false");
+  await expect.element(screen.getByText("Thread 2").first()).not.toBeInTheDocument();
+  const older = screen.getByRole("button", { name: /^Older/ });
+  expect(older.element().getBoundingClientRect().bottom).toBeLessThan(
+    working.element().getBoundingClientRect().top,
+  );
+  await working.click();
+  await expect.element(screen.getByText("Thread 2").first()).toBeInTheDocument();
+
+  const today = screen.getByRole("button", { name: /^Today\s*1$/ });
+  await expect.element(today).toHaveAttribute("aria-expanded", "true");
+  await today.click();
+  await expect.element(today).toHaveAttribute("aria-expanded", "false");
+  await expect.element(screen.getByText("Thread 0").first()).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Thread 1").first()).toBeInTheDocument();
+
+  await page.getByRole("button", { name: "Thread list options" }).click();
+  await page.getByRole("menuitem", { name: /^Group by/ }).click();
+  await page.getByRole("menuitemradio", { name: "Project", exact: true }).click();
+  await expect.element(screen.getByTestId("sidebar-project-folder")).toBeInTheDocument();
+  await expect.element(today).not.toBeInTheDocument();
+  expect(getClientSettings().boringSidebarEnabled).toBe(true);
+});
 
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
@@ -448,7 +519,7 @@ describe("sidebar render isolation", () => {
 
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarProjectSortOrder: "manual" });
+    __setClientSettingsForTests({ ...HAND_ORDERED_SETTINGS, sidebarProjectSortOrder: "manual" });
 
     const previousScopeKeys = useUiStateStore.getState().sidebarProjectScopeKeys;
     useUiStateStore.getState().setSidebarProjectScopeKeys([]);
@@ -508,7 +579,7 @@ describe("sidebar render isolation", () => {
 
     const rowRenders = () => vi.mocked(SortableThreadRow).mock.calls.length;
     const beforeOpen = rowRenders();
-    await userEvent.click(screen.getByRole("combobox", { name: "Projects", exact: true }));
+    await openProjectPicker();
     const searchInput = page.getByPlaceholder("Search projects...");
     await expect.element(searchInput).toBeVisible();
 
@@ -607,7 +678,7 @@ describe("sidebar render isolation", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({ ...HAND_ORDERED_SETTINGS, sidebarWorkingShelfEnabled: false });
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({
@@ -770,7 +841,7 @@ describe("sidebar settle sweep", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({ ...HAND_ORDERED_SETTINGS, sidebarWorkingShelfEnabled: false });
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({
@@ -1042,7 +1113,7 @@ describe("sidebar settled placement", () => {
   it("hides the project icon on a settled row when the layout hides it", async () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
+      ...HAND_ORDERED_SETTINGS,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     const activeProject = project("active");
@@ -1107,13 +1178,19 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [36, 36, 36, 36, 36] },
+    {
+      name: "default, two environments",
+      layout: {},
+      heights: [36, 36, 36, 36, 36],
+      environments: 2,
+    },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [36, 36, 36, 36, 36],
     },
     {
       name: "everything on one line",
@@ -1134,7 +1211,7 @@ describe("sidebar thread card layout", () => {
         bottom: [],
         hidden: ["environment"],
       },
-      heights: [40, 40, 40, 40, 40],
+      heights: [36, 36, 36, 36, 36],
     },
     {
       name: "fixed height",
@@ -1205,14 +1282,14 @@ describe("sidebar thread card layout", () => {
       // Under Fit, only the long title takes a second line; the hint stays at one line.
       name: "title wrapping onto two lines",
       layout: { middle: ["title:wrap"] },
-      heights: [82, 102, 82, 82, 82],
-      reserved: [82, 82, 82, 82, 82],
+      heights: [64, 84, 64, 64, 64],
+      reserved: [64, 64, 64, 64, 64],
     },
     {
       // Same height reserves the second line on every card.
       name: "title wrapping, same height",
       layout: { middle: ["title:wrap"], keep: ["middle", "bottom"] },
-      heights: [102, 102, 102, 102, 102],
+      heights: [84, 84, 84, 84, 84],
     },
     {
       // On the top line hover controls narrow the title, so it reserves both lines to not jump.
@@ -1234,7 +1311,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
         hidden: ["time"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [64, 82, 82, 82, 82],
     },
     {
       // A time that ends the top line sits in the status slot, even after agents fold into it.
@@ -1245,7 +1322,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "agents"],
         hidden: ["projectName", "terminals", "pullRequest", "issues", "environment"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [36, 58, 58, 58, 58],
     },
     {
       name: "compact forms",
@@ -1283,7 +1360,7 @@ describe("sidebar thread card layout", () => {
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [36, 58, 58, 58, 58],
       environments: 2,
     },
   ])("$name: every card fits the height it reserves", async (row) => {
@@ -1304,7 +1381,7 @@ describe("sidebar thread card layout", () => {
     stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    __setClientSettingsForTests({ ...HAND_ORDERED_SETTINGS, sidebarRowLayout: layout });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");
@@ -1417,7 +1494,9 @@ describe("sidebar thread card layout", () => {
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;
       expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(heights[index]);
-      expect(reserved + 4, `${state} reserved`).toBe(
+      const { paddingTop, paddingBottom } = getComputedStyle(item);
+      const padding = (Number.parseFloat(paddingTop) + Number.parseFloat(paddingBottom)) / scale;
+      expect(reserved + padding, `${state} reserved`).toBe(
         ("reserved" in row ? row.reserved : heights)[index],
       );
       expect(overflowingParts(card), state).toEqual([]);
@@ -1471,11 +1550,13 @@ describe("sidebar thread card layout", () => {
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
+      // An edited layout shows the environment wherever it places it, even with one machine.
       const resolved = resolveSidebarRowLayout(layout);
-      const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
-        resolved[line].some((token) => token.id === "environment"),
-      );
+      const placesEnvironment =
+        (environments > 1 || Object.keys(layout).length > 0) &&
+        (["top", "middle", "bottom"] as const).some((line) =>
+          resolved[line].some((token) => token.id === "environment"),
+        );
       const environmentLabel = state === "long" && environments === 2 ? remoteLabel : "This Mac";
       const showsEnvironment =
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
@@ -1494,7 +1575,7 @@ describe("sidebar thread card layout", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests(HAND_ORDERED_SETTINGS);
     const proj = project("t3code");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
@@ -1662,7 +1743,7 @@ describe("sidebar thread group rows", () => {
   it("hides the project icon on a grouped row when the layout hides it", async () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
+      ...HAND_ORDERED_SETTINGS,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     await using _restore = {
