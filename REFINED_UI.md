@@ -1,0 +1,44 @@
+# T3 Code, refined UI
+
+An unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) with a quieter interface. It only replaces what the desktop app shows. Your installed app keeps running the server, the agents and your data.
+
+![Pull requests in the refined UI](./.github/readme/refined-ui.webp)
+
+## What is different
+
+- **Sidebar**: threads grouped by day, one line each, without project and machine names.
+- **Pull requests**: reviews split into yours, your team's and the ones you already did, with one line per pull request and icons in place of status text.
+- **Pull request page**: status, reviewers, checks and files in a side panel that stays put, events and comments in one activity list, and a comment box at the bottom.
+- **Controls**: one style of tabs, buttons and menus across the app.
+
+## Use it
+
+You need the [T3 Code desktop app](https://t3.codes/download), ideally Nightly, since this follows its versions.
+
+1. Install [Vite+](https://viteplus.dev/guide/), then build the frontend.
+
+   ```sh
+   git clone --filter=blob:none -b refined-ui https://github.com/giovaborgogno/t3code.git
+   cd t3code
+   vp i
+   cd apps/web
+   vp build
+   ```
+
+2. In the desktop app, open **View → Use Custom Frontend…** and choose the `apps/web/dist` folder you just built.
+
+A custom frontend runs with the desktop app's permissions: it can read your conversations and run commands. Only use this if you trust the code.
+
+## Update it
+
+When this branch has something new, pull it and build again. The window reloads by itself.
+
+```sh
+git pull && vp i && cd apps/web && vp build
+```
+
+To keep your own copy on the exact version of your installed app, macOS can use `scripts/refined-ui-update.sh`. It merges that version, runs the checks and only then replaces the build.
+
+## Go back
+
+**View → Restore Bundled Frontend** returns to the original interface, even if the window is blank. Threads and settings stay as they are.
