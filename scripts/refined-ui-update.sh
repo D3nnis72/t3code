@@ -54,7 +54,7 @@ install_in() {
 }
 
 main() {
-  local common command version ref
+  local base common command version ref
   common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
   ROOT=$(dirname "$common")
   WORK="$(dirname "$ROOT")/$(basename "$ROOT")-refined-ui-next"
@@ -112,8 +112,10 @@ main() {
   say "Installing"
   install_in "$WORK"
   export PATH="$WORK/node_modules/.bin:$PATH"
+  # Only this fork's changes: the branch can already be ahead of the installed version.
+  base=$(git -C "$WORK" merge-base HEAD upstream/main)
   say "Checking"
-  (cd "$WORK" && vp run check:changed "$ref" --compact)
+  (cd "$WORK" && vp run check:changed "$base" --compact)
   (cd "$WORK/apps/web" && vp test run --project browser \
     src/components/pullRequest src/components/issue src/components/sidebar src/components/Sidebar)
   say "Building"
