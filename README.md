@@ -1,5 +1,3 @@
-> **This branch is an unofficial fork with a refined UI.** See [what changes and how to use it](./REFINED_UI.md).
-
 <p align="center">
   <a href="https://t3.codes">
     <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />

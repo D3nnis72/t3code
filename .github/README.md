@@ -1,8 +1,10 @@
-# T3 Code, refined UI
+# Refined UI
 
-An unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) with a quieter interface. It only replaces what the desktop app shows. Your installed app keeps running the server, the agents and your data.
+**An unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**
 
-![Pull requests in the refined UI](./.github/readme/refined-ui.webp)
+It gives the desktop app a quieter interface, and only replaces what the app shows. Your installed app keeps running the server, the agents and your data.
+
+![Pull requests in the refined UI](./readme/refined-ui.webp)
 
 ## What is different
 
@@ -42,3 +44,7 @@ To keep your own copy on the exact version of your installed app, macOS can use 
 ## Go back
 
 **View → Restore Bundled Frontend** returns to the original interface, even if the window is blank. Threads and settings stay as they are.
+
+## License
+
+The source code is under the [MIT License](../LICENSE). The T3 Code name and logos belong to T3 Tools, Inc.; see its [trademark policy](../TRADEMARK.md).
