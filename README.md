@@ -1,3 +1,36 @@
+# Refined T3Code
+
+An unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code). It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+
+![The T3 Code interface changing into the refined one](./.github/readme/refined-t3code.webp)
+
+Paste this into an agent running on the same computer as your T3 Code desktop app:
+
+```text
+Set up the Refined T3Code frontend for my T3 Code desktop app from
+https://github.com/giovaborgogno/refined-t3code (branch main). It is an
+unofficial fork that only replaces the app's interface. It needs the T3 Code
+desktop app, ideally Nightly, and about 6 GB of free disk space.
+
+1. Clone it with --filter=blob:none to ~/refined-t3code, or ask me where if that
+   folder exists. Don't touch any other T3 Code checkout, the installed app or
+   ~/.t3.
+2. If Vite+ (`vp`, https://viteplus.dev/guide/) is missing, tell me what its
+   installer does and ask before running it.
+3. Run `vp i` in the clone, then `vp build` in apps/web. Check that
+   apps/web/dist/index.html exists. Don't start a server.
+4. Give me the full path of apps/web/dist and tell me to open
+   View > Use Custom Frontend… in the app, choose that folder, and then
+   Trust and Use. Remind me that the frontend runs with the app's permissions:
+   it can read my conversations and run commands. View > Restore Bundled
+   Frontend goes back.
+5. Tell me how to update it: `git pull && vp i && cd apps/web && vp build` from
+   the clone. Then ask if I want a scheduled task that does it on workdays, and
+   create it only if I say yes.
+```
+
+---
+
 <p align="center">
   <a href="https://t3.codes">
     <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
