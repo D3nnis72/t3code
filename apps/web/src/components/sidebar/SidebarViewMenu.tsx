@@ -1,5 +1,5 @@
 import { DEFAULT_SIDEBAR_GROUP_BY, DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import type { SidebarGroupBy, SidebarThreadSortOrder } from "@t3tools/contracts";
+import type { SidebarGroupBy, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ListFilterIcon } from "lucide-react";

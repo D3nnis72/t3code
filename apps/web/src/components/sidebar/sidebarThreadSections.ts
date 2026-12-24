@@ -5,7 +5,8 @@ import {
   type ThreadListRowStatusInput,
 } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, SidebarGroupBy, SidebarThreadSortOrder } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SidebarGroupBy, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
 import { startOfDay } from "../../hooks/useStartOfToday";

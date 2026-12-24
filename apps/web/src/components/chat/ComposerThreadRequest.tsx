@@ -13,11 +13,11 @@ import {
   linkRequestTargetName,
 } from "@t3tools/client-runtime/link-request";
 import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { mSource, msg, type M } from "gt-react";
 import {
   secretRequestDisplay,

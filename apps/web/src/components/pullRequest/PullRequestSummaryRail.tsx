@@ -1,12 +1,12 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestCheck,
   PullRequestChecksState,
   PullRequestDetailView,
   PullRequestRef,
   PullRequestUpdateMethod,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { T, useGT, useMessages } from "gt-react";
 import { CircleCheckIcon, CircleDotIcon, HammerIcon } from "lucide-react";

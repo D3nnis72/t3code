@@ -12,7 +12,8 @@ import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
 import { turnItemIsWorkspacePreparation } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import type { EnvironmentId, RunId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { part as gtPart, plural, useGT, useMessages } from "gt-react";
 import {
   ArrowDownIcon,

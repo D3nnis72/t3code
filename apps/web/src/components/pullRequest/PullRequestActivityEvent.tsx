@@ -1,4 +1,4 @@
-import type { PullRequestActor } from "@t3tools/contracts";
+import type { PullRequestActor } from "@t3tools/contracts/pullRequest";
 import { GitCommitHorizontalIcon } from "lucide-react";
 import { part, plural, useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";

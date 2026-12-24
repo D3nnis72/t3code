@@ -1,4 +1,6 @@
-import type { ModelSelection, ProviderInstanceId, RuntimeMode } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { createModelSelection } from "@t3tools/shared/model";
 import { T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, memo, use, useId, useRef, useState } from "react";
@@ -208,7 +210,12 @@ export function ComposerPermissionsSection(props: {
 }
 
 /** The "+" menu's Permissions row: the current mode, and a submenu that lists every mode. */
-export function ComposerPermissionsSubmenu(props: {
+export function ComposerPermissionsSubmenu({
+  open,
+  onOpenChange,
+  triggerRef,
+  ...modes
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   triggerRef: React.RefObject<HTMLDivElement | null>;
@@ -218,18 +225,18 @@ export function ComposerPermissionsSubmenu(props: {
 }) {
   const messages = useMessages();
   const current =
-    props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
+    modes.runtimeModeOptions.find((option) => option.mode === modes.runtimeMode) ??
     resolveRuntimeModeOption("approval-required", messages);
   const CurrentIcon = current.icon;
   return (
-    <MenuSub open={props.open} onOpenChange={props.onOpenChange}>
-      <MenuSubTrigger ref={props.triggerRef}>
+    <MenuSub open={open} onOpenChange={onOpenChange}>
+      <MenuSubTrigger ref={triggerRef}>
         <CurrentIcon aria-hidden="true" />
         <T>Permissions</T>
         <MenuItemDetail>{current.label}</MenuItemDetail>
       </MenuSubTrigger>
       <MenuSubPopup {...composerFloatingLayerProps}>
-        <PermissionsRadioList {...props} />
+        <PermissionsRadioList {...modes} />
       </MenuSubPopup>
     </MenuSub>
   );
