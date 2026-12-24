@@ -383,7 +383,9 @@ it("a file picked after the phone composer collapses still attaches", async () =
   const editor = page.getByTestId("composer-editor");
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   await userEvent.click(editor);
-  await expect.element(page.getByRole("button", { name: "Attach files" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Attachments and permissions" }))
+    .toBeVisible();
   const input = document.querySelector<HTMLInputElement>(
     'form[data-chat-composer-form] input[type="file"]',
   );
@@ -391,7 +393,9 @@ it("a file picked after the phone composer collapses still attaches", async () =
 
   // Opening the native picker blurs the editor, which collapses the phone composer.
   (editor.element() as HTMLElement).blur();
-  await expect.element(page.getByRole("button", { name: "Attach files" })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Attachments and permissions" }))
+    .not.toBeInTheDocument();
   const files = new DataTransfer();
   files.items.add(new File([PNG], "picked.png", { type: "image/png" }));
   input!.files = files.files;
@@ -1045,7 +1049,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
       dispatchFilePaste([archive]);
     });
   }
-  await expect.element(page.getByText(/exceeds the .* attachment limit\./)).toBeVisible();
+  await expect.element(page.getByText(/exceeds the .* attachment limit\./).first()).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Preview /tmp/Fight Night Round 3 (USA).7z" }))
     .not.toBeInTheDocument();
@@ -1400,6 +1404,25 @@ function coldClaudeThread(threadId = "thread-claude") {
   };
   return { ...thread, providerThreads: [providerThread] };
 }
+
+it("says a command left running after the turn is in the background, not that the agent works", async () => {
+  const cold = coldClaudeThread("thread-background-command");
+  const thread = {
+    ...cold,
+    providerThreads: cold.providerThreads.map((providerThread) => ({
+      ...providerThread,
+      pendingBackgroundTasks: [
+        { taskId: "dev-server", kind: "command" as const, description: "pnpm dev" },
+      ],
+    })),
+  };
+  using _environment = installFakeEnvironment([thread], { providers: [CLAUDE_PROVIDER] });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect
+    .element(page.getByRole("button", { name: "Running in the background" }))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Working/ })).not.toBeInTheDocument();
+});
 
 it("sends a Codex follow-up on a cold Claude thread without compacting first", async () => {
   const thread = coldClaudeThread();

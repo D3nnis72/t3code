@@ -29,8 +29,8 @@ export const THREAD_DETAILS_ITEMS = [
   },
   { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
   { id: "tasks", label: msg("Agent tasks"), defaultVisible: false },
-  { id: "usage", label: msg("Usage limits"), defaultVisible: false },
-  { id: "context", label: msg("Context window"), defaultVisible: false },
+  { id: "usage", label: msg("Usage limits"), defaultVisible: true },
+  { id: "context", label: msg("Context window"), defaultVisible: true },
   {
     id: "machineLoad",
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
@@ -50,9 +50,7 @@ type ThreadDetailsItemSettings = Pick<
 // Items split out of an older one start as that one was set, until changed here.
 const SPLIT_FROM = { repositories: "gitActions", workspace: "environment" } as const;
 
-// People who turned on the retired Labs toggle keep Usage and Context until they change them here.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
-  if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
   if (item.id === "repositories" || item.id === "workspace")
     return settings.threadDetailsItems[SPLIT_FROM[item.id]] ?? true;
   return item.defaultVisible;
@@ -143,8 +141,15 @@ export function moveThreadDetailsBlock(
   order: ReadonlyArray<ThreadDetailsBlockId>,
   id: ThreadDetailsBlockId,
   target: ThreadDetailsBlockId,
+  inlineActions: Partial<Record<ThreadDetailsBlockId, ThreadDetailsBlockId>> = {},
 ): ClientSettings["threadDetailsOrder"] {
-  const next = arrayMove([...order], order.indexOf(id), order.indexOf(target));
+  // Move the row and its inline actions together, even when dropping after another pair.
+  const actions = Object.values(inlineActions);
+  const rows = order.filter((row) => !actions.includes(row));
+  const next = arrayMove(rows, rows.indexOf(id), rows.indexOf(target)).flatMap((row) => {
+    const action = inlineActions[row];
+    return action ? [row, action] : [row];
+  });
   return isDefaultThreadDetailsOrder(next) ? [] : next;
 }
 
@@ -152,7 +157,7 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
   return order.join() === DEFAULT_BLOCK_ORDER.join();
 }
 
-/** Also clears the retired Labs flag, so Usage and Context return to off. */
+/** Reset explicit item choices and clear the retired Labs flag. */
 export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsOrder: [],

@@ -3,6 +3,7 @@ import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-l
 import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
+import { PullRequestGlyph } from "./pullRequest/pullRequestIcons";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -35,6 +36,7 @@ import { flushSync } from "react-dom";
 import {
   CheckIcon,
   ChevronDownIcon,
+  EllipsisIcon,
   CloudDownloadIcon,
   CloudUploadIcon,
   FileDiffIcon,
@@ -160,6 +162,7 @@ export interface GitActionsBranchFollower {
 }
 
 interface GitActionsViewProps {
+  besideBranch?: boolean;
   compact?: boolean;
   showActions?: boolean;
   showChanges?: boolean;
@@ -1017,6 +1020,7 @@ function CheckoutGitActionsControl({
   branchFollower,
   quietUntilWork = false,
   changesBaseRef = null,
+  besideBranch = false,
   compact = false,
   showActions = true,
   showChanges = true,
@@ -1208,7 +1212,8 @@ function CheckoutGitActionsControl({
       ? (quickAction.hint ?? gt`This action is currently unavailable.`)
       : null;
   const gitActionProgress = resolveGitActionProgressPresentation(vcsActionState, messages);
-  // A fresh draft or a thread with no turns hides commit, push, and diff rows until there is work.
+  // A fresh draft or a thread with no turns hides commit and push until there is work. Its Changes
+  // row always shows: it would otherwise push the rows below down once Git status arrives.
   const quietEmptyDraft =
     quietUntilWork &&
     gitActionProgress === null &&
@@ -1642,7 +1647,8 @@ function CheckoutGitActionsControl({
   );
 
   if (!gitCwd) return null;
-
+  const inline = besideBranch && !gitActionProgress && !visibleInlineSuccess;
+  const ActionsIcon = inline ? EllipsisIcon : ChevronDownIcon;
   return (
     <>
       {!showActions ? null : !isRepo ? (
@@ -1664,10 +1670,12 @@ function CheckoutGitActionsControl({
           role="group"
           aria-label={target ? gt`Git actions for ${{ name: target.name }}` : gt`Git actions`}
           ref={panelAnchorRef}
+          data-panel-inline-actions={inline || undefined}
           onPointerEnter={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           onFocus={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           className={cn(
             "shrink-0",
+            besideBranch && !inline && "col-span-full",
             THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
             gitActionProgress && "bg-black/[0.035] dark:bg-white/[0.055]",
           )}
@@ -1708,7 +1716,7 @@ function CheckoutGitActionsControl({
               >
                 <GitQuickActionIcon
                   quickAction={quickAction}
-                  SourceControlIcon={SourceControlIcon}
+                  SourceControlIcon={inline ? PullRequestGlyph.pullRequest : SourceControlIcon}
                   className={THREAD_DETAILS_PANEL_ICON_CLASS}
                 />
                 <span
@@ -1741,7 +1749,7 @@ function CheckoutGitActionsControl({
             >
               <GitQuickActionIcon
                 quickAction={quickAction}
-                SourceControlIcon={SourceControlIcon}
+                SourceControlIcon={inline ? PullRequestGlyph.pullRequest : SourceControlIcon}
                 className={THREAD_DETAILS_PANEL_ICON_CLASS}
               />
               <span
@@ -1798,12 +1806,15 @@ function CheckoutGitActionsControl({
                     </>
                   }
                 >
-                  <ChevronDownIcon
-                    aria-hidden="true"
-                    className={THREAD_DETAILS_PANEL_CHEVRON_CLASS}
-                  />
+                  <ActionsIcon aria-hidden="true" className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
                 </SharedTooltipTrigger>
-                <MenuPopup align="end" anchor={panelAnchorRef} className="w-(--anchor-width)">
+                <MenuPopup
+                  align="end"
+                  anchor={panelAnchorRef}
+                  className={
+                    inline ? "w-[min(17rem,var(--available-width))]" : "w-(--anchor-width)"
+                  }
+                >
                   {gitItems}
                 </MenuPopup>
               </Menu>
@@ -1812,7 +1823,7 @@ function CheckoutGitActionsControl({
         </div>
       )}
 
-      {showChanges && isRepo && !quietEmptyDraft ? (
+      {showChanges && isRepo ? (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -1821,6 +1832,7 @@ function CheckoutGitActionsControl({
                 variant="ghost"
                 size="sm"
                 part="row"
+                className={besideBranch ? "col-span-full" : undefined}
                 disabled={!onOpenChanges}
                 onClick={onOpenChanges}
               />
@@ -1832,18 +1844,12 @@ function CheckoutGitActionsControl({
                 <T>Changes</T>
               </span>
               {changesBaseLabel ? (
-                <SharedTooltipTrigger
-                  render={
-                    <span
-                      dir="ltr"
-                      className="pointer-events-auto min-w-0 truncate font-normal text-muted-foreground"
-                    />
-                  }
-                  label={<bdi dir="ltr">{changesBaseLabel}</bdi>}
-                  className="max-w-96 break-words"
+                <span
+                  dir="ltr"
+                  className="truncate font-normal text-muted-foreground pointer-fine:sr-only"
                 >
                   {changesBaseLabel}
-                </SharedTooltipTrigger>
+                </span>
               ) : null}
               {resolvedChangesTotals &&
               changesTotals.insertions + changesTotals.deletions ===
@@ -1885,14 +1891,22 @@ function CheckoutGitActionsControl({
               )}
             </span>
           </TooltipTrigger>
-          {changesBreakdown && (changesTotals.insertions > 0 || changesTotals.deletions > 0) ? (
+          {changesBaseLabel || changesBreakdown ? (
             // Base UI fixes the popup width on open; remeasure when the breakdown changes.
-            <TooltipPopup key={JSON.stringify(changesBreakdown)} side="bottom">
-              <ChangeBreakdownGrid
-                breakdown={changesBreakdown}
-                total={{ additions: changesTotals.insertions, deletions: changesTotals.deletions }}
-                formatCount={formatDiffCount}
-              />
+            <TooltipPopup key={JSON.stringify([changesBaseLabel, changesBreakdown])} side="bottom">
+              {changesBaseLabel ? (
+                <div className="max-w-80 break-words text-start">{changesBaseLabel}</div>
+              ) : null}
+              {changesBreakdown && (changesTotals.insertions > 0 || changesTotals.deletions > 0) ? (
+                <ChangeBreakdownGrid
+                  breakdown={changesBreakdown}
+                  total={{
+                    additions: changesTotals.insertions,
+                    deletions: changesTotals.deletions,
+                  }}
+                  formatCount={formatDiffCount}
+                />
+              ) : null}
             </TooltipPopup>
           ) : null}
         </Tooltip>

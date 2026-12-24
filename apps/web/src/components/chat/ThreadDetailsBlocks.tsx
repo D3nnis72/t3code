@@ -1,3 +1,4 @@
+import "./threadWorkspace.css";
 import {
   closestCenter,
   DndContext,
@@ -18,7 +19,6 @@ import { usePortalContainer } from "../ui/portal-container";
 
 import { updateClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS } from "./threadDetailsPanelStyles";
 import {
   moveThreadDetailsBlock,
@@ -27,6 +27,27 @@ import {
 } from "./threadDetailsItems";
 
 type Block = (typeof THREAD_DETAILS_BLOCKS)[number];
+
+// Adjacent blocks with the same surface share a group between dividers.
+const BLOCK_SURFACES: Record<
+  ThreadDetailsBlockId,
+  "environment" | "row" | "meter" | "load" | "card"
+> = {
+  environment: "environment",
+  workspace: "row",
+  openIn: "row",
+  branch: "row",
+  git: "row",
+  repositories: "row",
+  scripts: "row",
+  usage: "meter",
+  context: "meter",
+  machineLoad: "load",
+  servers: "card",
+  automations: "card",
+  relationships: "card",
+  tasks: "card",
+};
 
 // A new items array re-renders every grip through the sortable context, and the card renders
 // often, so each list of ids is reused while it stays the same.
@@ -43,6 +64,7 @@ function sameIdsAsBefore(ids: string[]) {
 /** Renders the card's blocks in the saved order; each one drags by the grip in its left gutter. */
 export function ThreadDetailsBlocks(props: {
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
+  readonly inlineActions: Partial<Record<ThreadDetailsBlockId, ThreadDetailsBlockId>>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
 }) {
   const gt = useGT();
@@ -58,11 +80,12 @@ export function ThreadDetailsBlocks(props: {
   const shown = props.order
     .filter((id) => props.blocks[id] !== null)
     .map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!);
-  // Neighbors of one group share a section, as the card laid them out before blocks could move.
+  // Rows and meters next to each other share a workspace tray; each card is its own run.
   const runs: Block[][] = [];
   for (const block of shown) {
     const last = runs.at(-1);
-    if (last && block.group !== null && last[0]!.group === block.group) last.push(block);
+    const card = BLOCK_SURFACES[block.id] === "card";
+    if (last && !card && BLOCK_SURFACES[last[0]!.id] !== "card") last.push(block);
     else runs.push([block]);
   }
   // A block that renders nothing is hidden by CSS. Left in the list, its zero-size box throws
@@ -87,10 +110,10 @@ export function ThreadDetailsBlocks(props: {
         props.order,
         event.active.id as ThreadDetailsBlockId,
         event.over.id as ThreadDetailsBlockId,
+        props.inlineActions,
       ),
     });
   };
-  const groupTitles = { workspace: gt`Workspace`, versionControl: gt`Version Control` };
   const sortableIds = sameIdsAsBefore(
     shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
   );
@@ -142,54 +165,72 @@ export function ThreadDetailsBlocks(props: {
         // shifting blocks across sections cannot show. A line marks where the block lands.
         strategy={() => null}
       >
-        <div ref={listRef} className="contents">
+        <div ref={listRef} className="flex flex-col" data-details-stack>
           {runs.map((run, index) => {
-            const group = run[0]!.group;
-            const rows = run.map((block) => (
-              // Plain DOM around the block: a wrapper component would re-render with every card render,
-              // since the block's content is a new element each time. Only the grip uses the drag state.
-              <div
-                key={block.id}
-                data-thread-details-block-id={block.id}
-                className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
-              >
-                <BlockGrip
-                  block={block}
-                  inset={group === null ? "section" : "row"}
-                  disabled={hiddenWhileDragging.has(block.id)}
-                />
-                <div data-thread-details-block>{props.blocks[block.id]}</div>
-              </div>
-            ));
-            return (
-              <div
-                // Stable while blocks move within a run, so the section keeps its children's state.
-                key={
-                  group === null
-                    ? run[0]!.id
-                    : `${group}-${runs.slice(0, index).filter((other) => other[0]!.group === group).length}`
-                }
-                data-thread-details-unit
-                // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
-                // `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon.
-                className={cn(
-                  "not-has-[[data-thread-details-block]>*]:hidden",
-                  "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]>*)~&]:border-t",
-                )}
-              >
-                {group === null ? (
-                  rows
-                ) : (
-                  <ThreadDetailsSection
-                    headingId={`thread-details-${run[0]!.id}-group-heading`}
-                    title={groupTitles[group]}
-                    showHeading={false}
-                    separated={false}
+            const blockElement = (block: Block) => {
+              const isCard = BLOCK_SURFACES[block.id] === "card";
+              return (
+                // Plain DOM around the block: a wrapper component would re-render with every card render,
+                // since the block's content is a new element each time. Only the grip uses the drag state.
+                <div
+                  key={block.id}
+                  data-thread-details-block-id={block.id}
+                  className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
+                >
+                  <BlockGrip
+                    block={block}
+                    inset={isCard ? "section" : "row"}
+                    disabled={hiddenWhileDragging.has(block.id)}
+                  />
+                  <div
+                    data-thread-details-block
+                    className={isCard ? "flex flex-col gap-1.5" : undefined}
                   >
-                    <div className="flex flex-col">{rows}</div>
-                  </ThreadDetailsSection>
-                )}
-              </div>
+                    {props.blocks[block.id]}
+                  </div>
+                </div>
+              );
+            };
+            if (BLOCK_SURFACES[run[0]!.id] === "card") return blockElement(run[0]!);
+            const parts: Block[][] = [];
+            for (const block of run) {
+              const last = parts.at(-1);
+              if (last && BLOCK_SURFACES[last[0]!.id] === BLOCK_SURFACES[block.id])
+                last.push(block);
+              else parts.push([block]);
+            }
+            const trays = runs
+              .slice(0, index)
+              .filter((other) => BLOCK_SURFACES[other[0]!.id] !== "card");
+            return (
+              <section
+                // Stable while blocks move within a tray, so the tray keeps its children's state.
+                key={`tray-${trays.length}`}
+                aria-label={gt`Workspace`}
+                data-workspace-tray
+                className="flex flex-col not-has-[[data-thread-details-block]>*]:hidden"
+              >
+                {parts.map((part, partIndex) => {
+                  const surface = BLOCK_SURFACES[part[0]!.id];
+                  const meters = surface === "meter" || surface === "load";
+                  const preceding = parts
+                    .slice(0, partIndex)
+                    .filter((other) => BLOCK_SURFACES[other[0]!.id] === surface);
+                  return (
+                    <div
+                      key={surface + "-" + preceding.length}
+                      data-workspace-rows={!meters || undefined}
+                      data-workspace-meters={meters || undefined}
+                      className={cn(
+                        "not-has-[[data-thread-details-block]>*]:hidden",
+                        meters && "flex flex-col gap-0.5",
+                      )}
+                    >
+                      {part.map(blockElement)}
+                    </div>
+                  );
+                })}
+              </section>
             );
           })}
         </div>

@@ -33,7 +33,7 @@ export interface EnvironmentOption {
 
 /** "Add to another machine" stays muted until hovered: easy to find, quieter than the machines. */
 export const ADD_TO_MACHINE_LABEL_CLASS =
-  "flex min-w-0 items-center gap-1.5 opacity-55 in-data-highlighted:opacity-100 in-data-popup-open:opacity-100";
+  "flex min-w-0 items-center gap-2 opacity-55 in-data-highlighted:opacity-100 in-data-popup-open:opacity-100";
 
 export const EnvMode = Schema.Literals(["local", "worktree"]);
 export type EnvMode = typeof EnvMode.Type;
@@ -93,11 +93,10 @@ export function shouldShowComposerContextStrip(input: {
   isGitRepo: boolean;
   showEnvironmentIndicator: boolean;
 }): boolean {
-  // A new thread always shows the strip, since it names the permissions the first send uses.
   return (
     input.hasActiveProject &&
-    (input.isDraftHeroState ||
-      (input.persistInActiveThreads && (input.isGitRepo || input.showEnvironmentIndicator)))
+    (input.isDraftHeroState || input.persistInActiveThreads) &&
+    (input.isGitRepo || input.showEnvironmentIndicator)
   );
 }
 
@@ -293,6 +292,8 @@ export function resolveBranchTriggerLabel(
     activeWorktreePath: string | null;
     effectiveEnvMode: EnvMode;
     resolvedActiveBranch: string | null;
+    /** Nothing has said yet which branch the checkout is on. */
+    branchPending: boolean;
     resolvedActiveBranchIsRemote: boolean | null;
     startFromOrigin: boolean;
   },
@@ -302,10 +303,13 @@ export function resolveBranchTriggerLabel(
     activeWorktreePath,
     effectiveEnvMode,
     resolvedActiveBranch,
+    branchPending,
     resolvedActiveBranchIsRemote,
     startFromOrigin,
   } = input;
   if (!resolvedActiveBranch) {
+    // Blank for a moment, rather than asking for a pick the status is about to answer.
+    if (branchPending) return "";
     return resolve(msg("Select ref"));
   }
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {

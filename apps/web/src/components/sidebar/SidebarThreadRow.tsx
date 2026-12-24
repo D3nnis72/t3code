@@ -174,6 +174,7 @@ import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
+import { useThreadAsk } from "./useThreadAsk";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -1151,6 +1152,37 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isSelected,
   });
   const isWokeStatus = topStatus?.icon === "woke";
+  // Only a thread that needs the user gets a second line: the command, the question or the secret.
+  const needsAnswer = status === "approval" || status === "input";
+  // A subagent has no row of its own, so its ask shows on this parent's row and names it.
+  const ask = useThreadAsk({
+    threadRef,
+    enabled: needsAnswer && leaseLiveStatus,
+    ownAsk: thread.hasPendingApprovals || thread.hasPendingUserInput,
+    childAsk: thread.pendingSubagentRequest != null,
+  });
+  // The line is there before its text loads, so the rows below never move twice.
+  const askText =
+    ask?.text ?? (status === "approval" ? gt`Needs your approval` : gt`Has a question for you`);
+  const askLine = needsAnswer ? (
+    <div
+      data-sidebar-ask
+      className="mt-0.5 flex min-h-4 min-w-0 items-center gap-1 overflow-x-clip text-secondary-label text-xs"
+    >
+      {ask?.childTitle ? (
+        <>
+          {/* The child is named, but the ask keeps most of the line. */}
+          <span className="max-w-2/5 shrink-0 truncate" dir={textDirection(ask.childTitle)}>
+            {ask.childTitle}
+          </span>
+          <span aria-hidden>·</span>
+        </>
+      ) : null}
+      <span className="min-w-0 truncate" dir={textDirection(askText)}>
+        {askText}
+      </span>
+    </div>
+  ) : null;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1878,28 +1910,34 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     </div>
   );
   const titleLineItems = renderLine("middle", tokensFor("middle"));
+  // The ask takes the detail line's place; a card without one grows by a line of the same height.
+  const askReplacesMeta = askLine !== null && !bottomFolds && titleLine !== "bottom";
+  const askGrowsCard = askLine !== null && !askReplacesMeta;
   // Matches the rendered height so content-visibility reserves the right space before a row paints.
   // A growing title is hinted at one line: a card that has not painted yet can be one line short.
   // Summed in px at the 16px default, then set in rem so the card grows with the interface font
   // size like its contents do.
-  const cardHeight = `${sidebarCardHeightRem({
-    middleFolds,
-    bottomFolds,
-    titleLine,
-    reservesWrappedTitle: titleWraps && !titleGrows,
-  })}rem`;
+  const cardHeight = `${
+    sidebarCardHeightRem({
+      middleFolds,
+      bottomFolds,
+      titleLine,
+      reservesWrappedTitle: titleWraps && !titleGrows,
+    }) + (askGrowsCard ? 1.125 : 0)
+  }rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
   if (variant !== "card") {
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
     const inFolder = variant === "folder" || multiline;
+    const stacked = multiline || askLine !== null;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
     const skipOffscreenClassName = cn(
       "[content-visibility:auto]",
-      metaLine !== null && multiline
+      (metaLine !== null && multiline) || askLine !== null
         ? outline
           ? "[contain-intrinsic-size:auto_--spacing(10.5)]"
           : "[contain-intrinsic-size:auto_--spacing(13.5)]"
@@ -1981,7 +2019,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               className={cn(
                 rowSurfaceClassName,
                 outline && skipOffscreenClassName,
-                multiline
+                stacked
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
@@ -1998,7 +2036,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           }
         >
           {/* `contents` keeps one-line rows a single flex row. */}
-          <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+          <div className={stacked ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
             {inFolder || !shows("projectIcon") ? null : (
               <span
                 className={cn(
@@ -2176,7 +2214,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {props.sweepAction !== null ? dragDestination : null}
           </div>
-          {multiline ? metaLine : null}
+          {askLine ?? (multiline ? metaLine : null)}
         </ThreadHoverCardTrigger>
       </li>
     );
@@ -2366,7 +2404,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {titleLineItems}
             </div>
           )}
-          {metaLine}
+          {askReplacesMeta ? null : metaLine}
+          {askLine}
         </div>
       </ThreadHoverCardTrigger>
     </li>

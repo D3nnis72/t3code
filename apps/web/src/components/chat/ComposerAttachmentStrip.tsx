@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import type {
   ChatAttachment,
   ChatFileAttachment,
@@ -15,11 +16,11 @@ import {
   FolderIcon,
   ImageIcon,
   KeyRoundIcon,
-  PaperclipIcon,
+  PlusIcon,
   PlayIcon,
   XIcon,
 } from "lucide-react";
-import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type Ref, useLayoutEffect, useRef, useState } from "react";
 
 import {
   type ComposerFileAttachment,
@@ -49,11 +50,16 @@ import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
 import { isQueuedFileAttachment } from "./queuedMessageEdit";
 import { fileFitsUploadLimit } from "./composerAttachmentFiles";
-import { composerFloatingLayerProps } from "./composerEventScope";
+import {
+  composerFloatingLayerProps,
+  focusCheckedPermission,
+  takeOpenTarget,
+} from "./composerEventScope";
+import { ComposerPermissionsSubmenu } from "./ComposerFooterControls";
 import type { PreparingComposerImage } from "./preparingComposerImages";
 import {
   attachVideoThumbnail,
@@ -847,66 +853,68 @@ export function ComposerAttachInput({
   );
 }
 
-export function ComposerAttachButton({
+/** The composer's "+" menu: what goes with the message, and the permissions it runs under. */
+export function ComposerAddMenu({
   onOpenPicker,
   onPickFolder,
   onAddSecret,
+  permissions,
 }: {
-  readonly onOpenPicker: () => void;
-  /** Present when a folder can be attached; the button then opens a menu. */
+  /** Present when files can be attached. */
+  readonly onOpenPicker?: (() => void) | undefined;
+  /** Present when a folder can be attached. */
   readonly onPickFolder?: (() => void) | undefined;
-  /** Present when the environment can keep a key out of chat; the button then opens a menu. */
+  /** Present when the environment can keep a key out of chat. */
   readonly onAddSecret?: (() => void) | undefined;
+  readonly permissions: Pick<
+    ComponentProps<typeof ComposerPermissionsSubmenu>,
+    "runtimeMode" | "runtimeModeOptions" | "onRuntimeModeChange"
+  >;
 }) {
   const gt = useGT();
-  // The clip's weight sits in its upper loop; 1px down reads as centered on the row.
-  const icon = <PaperclipIcon className="translate-y-px" />;
-  if (onPickFolder === undefined && onAddSecret === undefined) {
-    return (
-      <SharedTooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={onOpenPicker}
-            aria-label={gt`Attach files`}
-          />
-        }
-        label={
-          <>
-            <T>Attach files</T>
-          </>
-        }
-      >
-        {icon}
-      </SharedTooltipTrigger>
-    );
-  }
-  const label =
-    onAddSecret === undefined
-      ? gt`Attach files or a folder`
-      : onPickFolder === undefined
-        ? gt`Attach files or a secret`
-        : gt`Attach`;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const permissionsRef = useRef<HTMLDivElement>(null);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const label = gt`Attachments and permissions`;
   return (
-    <Menu>
+    <Menu
+      onOpenChange={(open) => {
+        if (!open) setPermissionsOpen(false);
+      }}
+      onOpenChangeComplete={(open) => {
+        // composer.mode goes straight to the modes, with the current one focused.
+        if (takeOpenTarget(triggerRef.current) !== "permissions" || !open) return;
+        permissionsRef.current?.focus({ preventScroll: true });
+        flushSync(() => setPermissionsOpen(true));
+        focusCheckedPermission(permissionsRef.current);
+      }}
+    >
       <SharedTooltipTrigger
         render={
           <MenuTrigger
-            render={<Button type="button" variant="ghost" size="icon-sm" aria-label={label} />}
+            render={
+              <Button
+                ref={triggerRef}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                data-composer-shortcut="composer.mode"
+                aria-label={label}
+              />
+            }
           />
         }
         label={label}
       >
-        {icon}
+        <PlusIcon aria-hidden="true" />
       </SharedTooltipTrigger>
-      <MenuPopup align="start" {...composerFloatingLayerProps}>
-        <MenuItem onClick={onOpenPicker}>
-          <FileIcon />
-          <T context="attach menu item, opens a file picker">Files…</T>
-        </MenuItem>
+      <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>
+        {onOpenPicker ? (
+          <MenuItem onClick={onOpenPicker}>
+            <FileIcon />
+            <T context="attach menu item, opens a file picker">Files…</T>
+          </MenuItem>
+        ) : null}
         {onPickFolder ? (
           <MenuItem onClick={onPickFolder}>
             <FolderIcon />
@@ -921,6 +929,13 @@ export function ComposerAttachButton({
             </T>
           </MenuItem>
         ) : null}
+        {onOpenPicker || onPickFolder || onAddSecret ? <MenuSeparator /> : null}
+        <ComposerPermissionsSubmenu
+          open={permissionsOpen}
+          onOpenChange={setPermissionsOpen}
+          triggerRef={permissionsRef}
+          {...permissions}
+        />
       </MenuPopup>
     </Menu>
   );

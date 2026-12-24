@@ -29,6 +29,7 @@ import {
   readPastedPlainText,
 } from "../composerInlineTokenPaste";
 import {
+  countQuestionAttachments,
   createPendingUserInputVoicePersistentDraft,
   hasActiveVoiceInputForQuestionRequest,
   questionAttachmentDraftId,
@@ -160,7 +161,7 @@ import {
   useComposerThreadDraft,
 } from "../../composerDraftStore";
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
-import { ComposerStashBadge } from "./ComposerStashBadge";
+import { ComposerStashButton } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
@@ -170,11 +171,10 @@ import {
   reconcileAttachmentContextReferences,
   useRetainedContextPayloads,
 } from "./composerContextUndo";
-import { ComposerBanner } from "./ComposerBanner";
-import { ReadAloudBar } from "./ReadAloudBar";
+import { useReadAloudStatusItem } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
-import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
+import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import {
   attachmentsToReleaseOnUploadCapabilityLoss,
   classifyComposerAttachmentFile,
@@ -206,9 +206,10 @@ import {
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
 import {
-  ComposerDictationLevelPill,
   ComposerSpeechControls,
-  ComposerSpeechNotice,
+  type ComposerVoiceStep,
+  composerVoiceStepShown,
+  useQuietNoSpeech,
 } from "./ComposerSpeechButton";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
@@ -276,7 +277,7 @@ import {
   composerSuggestionOptionId,
 } from "./ComposerCommandMenu";
 import {
-  ComposerAttachButton,
+  ComposerAddMenu,
   ComposerAttachInput,
   ComposerAttachmentFileList,
   ComposerAttachmentMediaRow,
@@ -292,7 +293,12 @@ import {
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
-import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+import {
+  ComposerActivityPill,
+  ComposerNoticeAnnouncements,
+  type ComposerActivity,
+} from "./ComposerActivityPill";
+import type { ComposerLimitNotice } from "./UsageLimitRecoveryBanner";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
 import { getComposerPromptInjectionState, getComposerReasoningStep } from "./composerProviderState";
@@ -310,7 +316,7 @@ import {
   isComposerSubmissionBlocked,
   submitComposerDraft,
 } from "./composerSubmission";
-import { ComposerPromptLengthValidation } from "./ComposerPromptLengthValidation";
+import { promptLengthStatusItem } from "./ComposerPromptLengthValidation";
 import { notifyIfDraftWorkPending, pendingDraftWork } from "./pendingDraftWork";
 import { importComposerThreadAttachment } from "./composerThreadImport";
 import { observeResize } from "~/lib/observeResize";
@@ -318,7 +324,7 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { ArrowRightIcon, BuildingIcon, FileTextIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
@@ -335,7 +341,10 @@ import {
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
 import { usePendingUserInputDraft } from "./usePendingThreadRequests";
+import type { ChildThreadQuestion } from "./useChildThreadQuestion";
+import type { TimelineRowSharedState } from "./timelineRowContext";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
+import type { ComposerThreadRequest } from "./ComposerThreadRequest";
 import {
   composerRunsDraftLocally,
   resolveComposerDispatchMode,
@@ -380,10 +389,7 @@ import {
 } from "../../state/session";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { useComposerRestingTransition } from "./useComposerRestingTransition";
-import {
-  ComposerCommandMenuLayer,
-  DeferredComposerCommandMenuLayer,
-} from "./ComposerCommandMenuLayer";
+import { DeferredComposerCommandMenuLayer } from "./ComposerCommandMenuLayer";
 import { useRestingComposerControlsLayout } from "./useRestingComposerControlsLayout";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import {
@@ -546,8 +552,9 @@ export interface ChatComposerProps {
   isPreparingWorktree: boolean;
   canSteer: boolean;
   bannerItems: readonly ComposerBannerStackItem[];
-  /** The Scroll to end button is showing just above the composer, where the level pill floats. */
-  scrollToEndShown?: boolean;
+  /** A run stopped by a usage limit, shown by the activity pill. */
+  limitNotice?: ComposerLimitNotice | null;
+  activity?: ComposerActivity;
   resumeCompactionTokens: number | null;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
@@ -562,7 +569,12 @@ export interface ChatComposerProps {
     readonly connection: EnvironmentConnectionPresentation;
   } | null;
 
+  onRespondToApproval?: TimelineRowSharedState["onRespondToApproval"];
   activePendingApproval: PendingApproval | null;
+  /** A pending thread request the activity pill answers; the timeline leaves it out. */
+  threadRequest?: ComposerThreadRequest | null;
+  /** A delegated child's question the activity pill answers for it; `onOpen` goes to the child. */
+  childQuestion?: (ChildThreadQuestion & { onOpen: (event: React.MouseEvent) => void }) | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   pendingUserInputs: PendingUserInput[];
@@ -595,7 +607,6 @@ export interface ChatComposerProps {
   threadPullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
   onComposerOverlayHeightChange: (height: number) => void;
   /** The new-thread strip names the permissions, so the controls row hides its chip. */
-  permissionsShownInStrip: boolean;
 
   promptRef: React.RefObject<string>;
   composerImagesRef: React.RefObject<ComposerImageAttachment[]>;
@@ -848,6 +859,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingUserInput: incomingPendingUserInputs[0] ?? null,
     supportsQuestionAttachments,
   });
+  const childQuestion = props.childQuestion ?? null;
+  const childRequest = childQuestion?.pendingUserInputs[0] ?? null;
+  const childDraft = usePendingUserInputDraft({
+    environmentId: childQuestion?.child.environmentId ?? environmentId,
+    activeThreadId: childQuestion?.child.id ?? null,
+    activePendingUserInput: childRequest,
+    supportsQuestionAttachments: false,
+  });
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const {
@@ -856,10 +875,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onFocus: onTypingGuardFocus,
     onBlur: onTypingGuardBlur,
     onSend: onTypingGuardSend,
-  } = useComposerTypingGuard(composerDraftTargetKey, [
-    ...pendingApprovals.map((request) => request.requestId),
-    ...incomingPendingUserInputs.map((request) => request.requestId),
-  ]);
+  } = useComposerTypingGuard(
+    composerDraftTargetKey,
+    pendingApprovals.map((request) => request.requestId),
+  );
   // A layout effect so the timeline never paints a held approval as answerable.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes held requests to the timeline without lifting per-keystroke typing state
   useLayoutEffect(() => {
@@ -869,12 +888,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     incomingPendingApproval && !heldRequestIds.has(incomingPendingApproval.requestId)
       ? incomingPendingApproval
       : null;
-  const holdingUserInput = incomingPendingUserInputs[0]
-    ? heldRequestIds.has(incomingPendingUserInputs[0].requestId)
-    : false;
-  const pendingUserInputs = holdingUserInput ? [] : incomingPendingUserInputs;
-  const activePendingProgress = holdingUserInput ? null : incomingPendingProgress;
-  const activePendingIsResponding = !holdingUserInput && incomingPendingIsResponding;
+  const questionRequest = incomingPendingUserInputs[0];
+  // The question card answers on its own. The composer never takes its text, files or voice.
+  const pendingUserInputs: PendingUserInput[] = [];
+  const activePendingProgress = pendingUserInputs.length > 0 ? incomingPendingProgress : null;
+  const activePendingIsResponding = pendingUserInputs.length > 0 && incomingPendingIsResponding;
   const isLiteralPendingAnswer = activePendingProgress?.activeQuestion?.initialAnswer !== undefined;
   const isEditingQueuedMessage = editingQueuedAttachments !== null;
   const applyThreadModelPick = useApplyThreadModelPick();
@@ -909,16 +927,45 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : undefined;
   const attachmentDraftTarget = questionAttachmentTarget ?? composerDraftTarget;
   const attachmentDraft = useComposerThreadDraft(attachmentDraftTarget);
+  // The card's own files live in its question draft, which the composer never shows.
+  const cardQuestion = incomingPendingProgress?.activeQuestion ?? null;
+  const cardFilesTarget =
+    cardQuestion &&
+    activeThreadId &&
+    questionRequest &&
+    supportsQuestionAttachments &&
+    cardQuestion.allowCustomAnswer !== false
+      ? questionAttachmentDraftId(
+          environmentId,
+          activeThreadId,
+          questionRequest.requestId,
+          cardQuestion.id,
+        )
+      : null;
+  // Hooks need a target without a question too; every use below checks cardFilesTarget.
+  const cardDraftTarget = cardFilesTarget ?? composerDraftTarget;
+  const cardDraft = useComposerThreadDraft(cardDraftTarget);
+  const cardPreparingImages = usePreparingComposerImages(composerTargetKey(cardDraftTarget));
+  const [cardPreviewFileId, setCardPreviewFileId] = useState<string | null>(null);
   const questionTakesSnapShots =
     supportsQuestionAttachments &&
     activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
     !activePendingIsResponding;
-  const questionRequest = pendingUserInputs[0];
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question request so off-screen voice commits ignore requests resolved afterward
   useLayoutEffect(() => {
     if (!activeThreadId || !questionRequest) return;
     trackPendingUserInputRequest(environmentId, activeThreadId, questionRequest.requestId);
   }, [activeThreadId, environmentId, questionRequest]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the child's open question so a dictated answer lands only while it is still pending
+  useLayoutEffect(() => {
+    if (!childQuestion || !childRequest) return;
+    trackPendingUserInputRequest(
+      childQuestion.child.environmentId,
+      childQuestion.child.id,
+      childRequest.requestId,
+    );
+  }, [childQuestion, childRequest]);
   // Publish eligibility before async captures can observe a question the UI has already closed.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question's attachment draft in the module tracker before async captures read it
   useLayoutEffect(() => {
@@ -1281,6 +1328,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     restoreComposerDraftFileBytes,
     supportsAttachmentUploads,
   ]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- uploads the question card's own files, which the composer's upload effect never sees
+  useEffect(() => {
+    if (!cardFilesTarget || !attachmentUploadsCapabilityKnown) return;
+    if (!supportsAttachmentUploads || !canOperateThread) return;
+    for (const attachment of [...cardDraft.images, ...cardDraft.files]) {
+      if (
+        attachment.type === "file" &&
+        (composerFileNeedsReattach(attachment) ||
+          !fileFitsUploadLimit(attachment, maxFileAttachmentBytes, environmentId))
+      ) {
+        continue;
+      }
+      startAttachmentUpload({ environmentId, image: attachment, draftTarget: cardFilesTarget });
+    }
+  }, [
+    attachmentUploadsCapabilityKnown,
+    canOperateThread,
+    cardDraft,
+    cardFilesTarget,
+    environmentId,
+    maxFileAttachmentBytes,
+    supportsAttachmentUploads,
+  ]);
 
   const {
     providerInstanceEntries,
@@ -1457,8 +1527,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [composerMenuAnchor, setComposerMenuAnchor] = useState<HTMLDivElement | null>(null);
   const [hasWrappedPrompt, observeWrappedPrompt] = useComposerMultilinePrompt();
   const hasMultilinePrompt = prompt.includes("\n") || hasWrappedPrompt;
-  // A pending question stays expanded: its card moves into the banner dock,
-  // so collapsing would leave the surface empty and squashed beneath it.
   const isComposerCollapsedMobile =
     isMobileViewport &&
     keys.length === 0 &&
@@ -1827,7 +1895,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const copyComposerSnapshotStable = useStableCallback(copyComposerSnapshot);
-  const saveComposerImageEdit = async (imageId: string, file: File) => {
+  const saveComposerImageEdit = async (
+    imageId: string,
+    file: File,
+    target = attachmentDraftTarget,
+  ) => {
     if (questionAttachmentTarget && activePendingIsResponding) return null;
     const prepared = await prepareImageForAttachment(file, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES, {
       resize: readResizeImageAttachments(),
@@ -1836,10 +1908,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     await readComposerImageBytes(prepared.file);
     // The edited bytes replace the old ones under the same id, so its finished upload is stale.
     releaseAttachmentUpload(imageId);
-    if (!replaceComposerDraftImageFile(attachmentDraftTarget, imageId, prepared.file)) return null;
-    const stored = getComposerDraft(attachmentDraftTarget)?.images.find(
-      (image) => image.id === imageId,
-    );
+    if (!replaceComposerDraftImageFile(target, imageId, prepared.file)) return null;
+    const stored = getComposerDraft(target)?.images.find((image) => image.id === imageId);
     return stored ? { src: stored.previewUrl, file: stored.file } : null;
   };
   const saveComposerImageEditStable = useStableCallback(saveComposerImageEdit);
@@ -2392,6 +2462,33 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             }),
         })
       : undefined;
+  // The card dictates into its own answer field; the composer keeps its draft and mic.
+  const cardAnswerVoice =
+    cardQuestion && activeThreadId && questionRequest && incomingPendingProgress
+      ? {
+          environmentId,
+          projectId: activeProjectId,
+          ownerKey: questionAttachmentDraftId(
+            environmentId,
+            activeThreadId,
+            questionRequest.requestId,
+            cardQuestion.id,
+          ),
+          label: activeThread?.title ?? null,
+          persistentDraft: createPendingUserInputVoicePersistentDraft({
+            environmentId,
+            threadId: activeThreadId,
+            requestId: questionRequest.requestId,
+            question: cardQuestion,
+            questionIndex: incomingPendingProgress.questionIndex,
+            onOpen: () =>
+              void navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(routeThreadRef),
+              }),
+          }),
+        }
+      : undefined;
   const acceptsAudio =
     !activePendingProgress &&
     fileStagingLimit !== null &&
@@ -2531,74 +2628,244 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     modelPickerOpen: isComposerModelPickerOpen,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
-  const dictationLevelFloats =
-    speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
-  const [dictationPillHost, setDictationPillHost] = useState<HTMLElement | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
+  const [activityHost, setActivityHost] = useState<HTMLElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- place the pill above all the parent stack's banners
   useLayoutEffect(() => {
-    setDictationPillHost(
-      dictationLevelFloats
-        ? (composerFormRef.current?.closest<HTMLElement>('[data-chat-composer-stack="true"]') ??
-            null)
-        : null,
+    setActivityHost(
+      composerFormRef.current?.closest<HTMLElement>('[data-chat-composer-stack="true"]') ?? null,
     );
-  }, [dictationLevelFloats]);
-  const dictationPill = dictationLevelFloats ? (
-    <div
-      data-chat-composer-dictation-pill="true"
-      className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center",
-        // Both sit centered above the composer, so the pill moves above the button.
-        props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
-      )}
-    >
-      <ComposerDictationLevelPill
-        ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
-        live={speechInput.state.phase === "recording"}
-      />
-    </div>
-  ) : null;
+  }, []);
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
   const downloadSpeechModel = useStableCallback(() => void speechInput.setup.download());
   const cancelSpeechModelDownload = useStableCallback(
     () => void speechInput.setup.cancelDownload(),
   );
   const startSetupRecording = useStableCallback(() => void speechInput.setup.startRecording());
-  // Another draft's recording dims this mic in place, so the footer keeps its width.
-  const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
-  const speechControls =
-    showMic || speechInput.state.phase === "error" ? (
-      <>
-        <ComposerSpeechNotice
-          state={speechInput.state}
-          download={speechDownload}
-          disabled={
-            dictationDisabled ||
-            (!speechInput.available && speechInput.state.errorAction !== "settings")
-          }
-          onStart={() => void speechInput.start()}
-          onCancel={() => speechInput.cancel()}
-          onCancelDownload={() => void speechInput.setup.cancelDownload()}
-          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-        />
-        {showMic ? (
-          <ComposerSpeechControls
-            floatingStatus
-            download={speechDownload}
-            state={speechInput.state}
-            shortcutLabel={dictationShortcutLabel}
-            rawAudio={speechInput.rawAudio}
-            disabled={dictationDisabled || speechInput.busyElsewhere}
-            onStart={() => void speechInput.start()}
-            onPrewarm={speechInput.prewarm}
-            onStop={() => void speechInput.stop()}
-            onCancel={() => speechInput.cancel()}
-            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+  // Silence is a quiet note in the pill; it clears itself even while the pill is parked.
+  useQuietNoSpeech(speechInput.state, () => speechInput.cancel());
+  // Every step of this composer's dictation shows on the activity pill, never beside it.
+  const voiceStep: ComposerVoiceStep = {
+    ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,
+    state: speechInput.state,
+    download: speechDownload,
+    rawAudio: speechInput.rawAudio,
+    disabled:
+      dictationDisabled || (!speechInput.available && speechInput.state.errorAction !== "settings"),
+    onStart: () => void speechInput.start(),
+    onCancel: () => speechInput.cancel(),
+    onCancelDownload: () => void speechInput.setup.cancelDownload(),
+    onSkipPostProcessing: () => speechInput.skipPostProcessing(),
+  };
+  const voice = composerVoiceStepShown(voiceStep) ? voiceStep : null;
+  // The card stages files straight into its question draft; the composer's draft never sees them.
+  const cardImagesRef = useRef<ComposerImageAttachment[]>([]);
+  const cardFilesRef = useRef<ComposerFileAttachment[]>([]);
+  const cardPromptRef = useRef("");
+  const cardEditorRef = useRef<ComposerPromptEditorHandle>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the card's attachments to refs its async intake reads
+  useLayoutEffect(() => {
+    cardImagesRef.current = cardFilesTarget ? [...cardDraft.images] : [];
+    cardFilesRef.current = cardFilesTarget ? [...cardDraft.files] : [];
+  });
+  const cardRequestKeys =
+    activeThreadId && questionRequest
+      ? questionRequest.questions.map((question) =>
+          questionAttachmentDraftId(
+            environmentId,
+            activeThreadId,
+            questionRequest.requestId,
+            question.id,
+          ),
+        )
+      : [];
+  const cardIntake = useComposerAttachmentIntake({
+    activeThreadId,
+    activePendingProgress: incomingPendingProgress,
+    activePendingIsResponding: incomingPendingIsResponding,
+    pendingUserInputs: incomingPendingUserInputs,
+    supportsQuestionAttachments,
+    isLiteralPendingAnswer: false,
+    projectSelectionRequired: false,
+    questionAttachmentTarget: cardFilesTarget,
+    attachmentTargetKey: composerTargetKey(cardDraftTarget),
+    attachmentDraftTarget: cardDraftTarget,
+    fileStagingLimit,
+    indirectUploadRoute,
+    promptRef: cardPromptRef,
+    composerImagesRef: cardImagesRef,
+    composerFilesRef: cardFilesRef,
+    composerEditorRef: cardEditorRef,
+    isRevertingCheckpointRef,
+    setThreadError,
+    countReservedAttachments: () => countQuestionAttachments(cardRequestKeys),
+    addComposerImage: (image) => addComposerDraftImages(cardDraftTarget, [image]),
+    addComposerImagesToDraft: (images) => addComposerDraftImages(cardDraftTarget, images),
+    addComposerFilesToDraft: (files) => addComposerDraftFiles(cardDraftTarget, files),
+    removeComposerImageFromDraft: (imageId) => {
+      if (!cardFilesTarget) return;
+      releaseAttachmentUpload(imageId);
+      removeComposerDraftImage(cardFilesTarget, imageId);
+    },
+  });
+  const removeCardImage = (imageId: string) => {
+    if (!cardFilesTarget || incomingPendingIsResponding) return;
+    cardIntake.removeComposerImage(imageId);
+  };
+  const removeCardFile = (fileId: string) => {
+    if (!cardFilesTarget || incomingPendingIsResponding) return;
+    const file = cardDraft.files.find((candidate) => candidate.id === fileId);
+    if (file) {
+      releaseDraftAttachment(file);
+    } else {
+      releaseAttachmentUpload(fileId);
+    }
+    removeComposerDraftFile(cardFilesTarget, fileId);
+  };
+  const cardImages: ReadonlyArray<ComposerImageAttachment> = cardFilesTarget
+    ? cardDraft.images
+    : [];
+  const cardFiles: ReadonlyArray<ComposerFileAttachment> = cardFilesTarget ? cardDraft.files : [];
+  const cardPreparing = cardFilesTarget ? cardPreparingImages.filter((image) => !image.hidden) : [];
+  const cardVideos = cardFiles.filter((file) => isPreviewableComposerVideo(file, environmentId));
+  const cardOtherFiles = composerOtherFilesForPresentation(
+    cardFiles,
+    environmentId,
+    new Set<string>(),
+  );
+  const cardPreviewFile = cardFiles.find((file) => file.id === cardPreviewFileId);
+  const cardAttachmentPreview =
+    cardImages.length + cardPreparing.length + cardVideos.length + cardOtherFiles.length > 0 ? (
+      <div className="pt-1 *:mb-1">
+        {cardImages.length + cardPreparing.length + cardVideos.length > 0 ? (
+          <ComposerAttachmentMediaRow
+            images={cardImages}
+            expandedImages={cardImages}
+            preparingImages={cardPreparing}
+            videos={cardVideos}
+            pendingSnapShotAnimations={[]}
+            pendingSnapShotIds={[]}
+            uncommittedSnapShotIds={[]}
+            nonPersistedImageIds={cardDraft.nonPersistedImageIds}
+            snapShotAnimations={false}
+            supportsAttachmentUploads={supportsAttachmentUploads}
+            maxFileAttachmentBytes={maxFileAttachmentBytes}
+            environmentId={environmentId}
+            attachmentDraftTarget={cardDraftTarget}
+            canOperateThread={canOperateThread}
+            onCopySnapshot={copyComposerSnapshotStable}
+            onSaveImageEdit={(id, file) =>
+              incomingPendingIsResponding
+                ? Promise.resolve(null)
+                : saveComposerImageEdit(id, file, cardDraftTarget)
+            }
+            onExpandImage={onExpandImage}
+            onFileOpen={onFileOpen}
+            onRemoveImage={removeCardImage}
+            onRemoveFile={removeCardFile}
           />
         ) : null}
-      </>
+        {cardOtherFiles.length > 0 ? (
+          <ComposerAttachmentFileList
+            files={cardOtherFiles}
+            resolvedTheme={resolvedTheme}
+            supportsAttachmentUploads={supportsAttachmentUploads}
+            maxFileAttachmentBytes={maxFileAttachmentBytes}
+            fileStagingLimit={fileStagingLimit}
+            environmentId={environmentId}
+            attachmentDraftTarget={cardDraftTarget}
+            canOperateThread={canOperateThread}
+            onPreviewFile={setCardPreviewFileId}
+            onRemoveFile={removeCardFile}
+          />
+        ) : null}
+        {cardPreviewFile ? (
+          <ComposerFilePreviewDialog
+            file={cardPreviewFile}
+            onRemove={removeCardFile}
+            onPreviewFileIdChange={setCardPreviewFileId}
+          />
+        ) : null}
+      </div>
     ) : null;
+  const childThreadRef = childQuestion
+    ? scopeThreadRef(childQuestion.child.environmentId, childQuestion.child.id)
+    : null;
+  const childActiveQuestion = childDraft.activePendingProgress?.activeQuestion ?? null;
+  // The child's answer field dictates into the child's own answer, as it would in the child.
+  const childAnswerVoice =
+    childQuestion && childRequest && childActiveQuestion && childDraft.activePendingProgress
+      ? {
+          environmentId: childQuestion.child.environmentId,
+          projectId: childQuestion.child.projectId,
+          ownerKey: questionAttachmentDraftId(
+            childQuestion.child.environmentId,
+            childQuestion.child.id,
+            childRequest.requestId,
+            childActiveQuestion.id,
+          ),
+          label: childQuestion.child.title,
+          persistentDraft: createPendingUserInputVoicePersistentDraft({
+            environmentId: childQuestion.child.environmentId,
+            threadId: childQuestion.child.id,
+            requestId: childRequest.requestId,
+            question: childActiveQuestion,
+            questionIndex: childDraft.activePendingProgress.questionIndex,
+            onOpen: () =>
+              void navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(routeThreadRef),
+              }),
+          }),
+        }
+      : undefined;
+  const childPillQuestion =
+    childQuestion && childRequest && childThreadRef
+      ? {
+          key: scopedThreadKey(childThreadRef),
+          title: childQuestion.child.title,
+          index: childQuestion.index,
+          count: childQuestion.count,
+          onStep: childQuestion.onStep,
+          onOpen: childQuestion.onOpen,
+          panel: {
+            pendingUserInputs: childQuestion.pendingUserInputs,
+            answerField: {
+              onChange: childQuestion.onChangeCustomAnswer,
+              onPrevious: childQuestion.onPrevious,
+              voice: childAnswerVoice,
+            },
+            cwd: gitCwd ?? undefined,
+            threadRef: childThreadRef,
+            disabled: !canOperateThread,
+            respondingRequestIds: childQuestion.isResponding
+              ? [...childQuestion.respondingRequestIds, childRequest.requestId]
+              : childQuestion.respondingRequestIds,
+            answers: childDraft.activePendingDraftAnswers,
+            questionIndex: childDraft.activePendingQuestionIndex,
+            onToggleOption: childQuestion.onSelectOption,
+            onAdvance: childQuestion.onAdvance,
+            onDismiss: childQuestion.onDismiss,
+          },
+        }
+      : null;
+  // Another draft's recording dims this mic in place, so the footer keeps its width.
+  const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
+  const speechControls = showMic ? (
+    <ComposerSpeechControls
+      floatingStatus
+      download={speechDownload}
+      state={speechInput.state}
+      shortcutLabel={dictationShortcutLabel}
+      rawAudio={speechInput.rawAudio}
+      disabled={dictationDisabled || speechInput.busyElsewhere}
+      onStart={() => void speechInput.start()}
+      onPrewarm={speechInput.prewarm}
+      onStop={() => void speechInput.stop()}
+      onCancel={() => speechInput.cancel()}
+      onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+    />
+  ) : null;
 
   const resolveActiveComposerTrigger = (): {
     snapshot: { value: string; cursor: number; expandedCursor: number };
@@ -3450,7 +3717,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         handleRuntimeModeChange={handleRuntimeModeChange}
         composerControlsCollapsed={composerControlsCollapsed}
         effortDisplay={settings.effortDisplay}
-        permissionsShownInStrip={props.permissionsShownInStrip}
         composerControlsHidden={composerMenusClosed}
         restingHiddenBlockCount={restingHiddenBlockCount}
         iconOnlyBlockCount={iconOnlyBlockCount}
@@ -3518,6 +3784,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         {
           id: "reply-to",
           variant: "default",
+          passive: true,
           icon: <ReplyIcon />,
           title: replyTo.subagents
             ? gt`Replying to ${{ titles: replyTo.subagents.map((subagent) => subagent.title).join(", ") }}`
@@ -3573,6 +3840,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 }),
           },
         ];
+  const readAloudStatusItem = useReadAloudStatusItem();
   const shelfItems = hasBlockingComposerTopDrawer
     ? bannerItems.filter(
         (item) =>
@@ -3844,6 +4112,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       : { insertedCount: 0, failedEntries: entries };
   };
   const insertLocalFileFallbackPathsStable = useStableCallback(insertLocalFileFallbackPaths);
+  // A long paste folded into a file says so on the activity pill while that file is in this draft.
+  const [largePasteNotice, setLargePasteNotice] = useState<{
+    readonly fileId: string;
+    readonly targetKey: string;
+    readonly title: string;
+    readonly description: string;
+  } | null>(null);
 
   const { addComposerAttachments, stageComposerAttachments, removeComposerImage, foldPastedText } =
     useComposerAttachmentIntake({
@@ -3874,6 +4149,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       addComposerFilesToDraft,
       removeComposerImageFromDraft,
       insertAttachmentReferences,
+      onLargePasteAttached: (notice) =>
+        setLargePasteNotice({ ...notice, targetKey: attachmentTargetKey }),
       createLocalFileFallbackPathResolver,
       insertLocalFileFallbackPaths: insertLocalFileFallbackPathsStable,
     });
@@ -4704,7 +4981,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           (element) =>
             !element.closest("[inert]") && element.checkVisibility({ visibilityProperty: true }),
         );
-        if (!trigger) return;
+        if (!trigger) {
+          if (command === "composer.effort") openModelPickerStable();
+          return;
+        }
         if (trigger.getAttribute("aria-expanded") !== "true") closeOpenPopups();
         trigger.focus({ preventScroll: true });
         if (command === "composer.mode") markOpenToPermissions(trigger);
@@ -4958,16 +5238,28 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;
-  const composerAttachButton =
-    showComposerAttachAction && !speechInput.freezesEditor ? (
-      <ComposerAttachButton
-        onOpenPicker={() => composerAttachInputRef.current?.click()}
-        onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
-        onAddSecret={
-          canStorePastedSecrets && !requiresSelections ? () => openAddSecret() : undefined
+  const composerAddMenu = speechInput.freezesEditor ? null : (
+    <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
+      <ComposerAddMenu
+        onOpenPicker={
+          showComposerAttachAction ? () => composerAttachInputRef.current?.click() : undefined
         }
+        onPickFolder={
+          showComposerAttachAction && canPickLocalFolder ? pickComposerFolderStable : undefined
+        }
+        onAddSecret={
+          showComposerAttachAction && canStorePastedSecrets && !requiresSelections
+            ? () => openAddSecret()
+            : undefined
+        }
+        permissions={{
+          runtimeMode: compatibleRuntimeMode,
+          runtimeModeOptions: compatibleRuntimeModeOptions,
+          onRuntimeModeChange: handleRuntimeModeChange,
+        }}
       />
-    ) : null;
+    </RuntimeModeLimitsTargetContext>
+  );
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
   const alternateSendShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -4986,6 +5278,121 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
+  // Everything the app says about this composer, as states and quiet suffixes of its activity pill.
+  const promptLengthItem = promptLengthStatusItem(
+    providerInputSubmissionError?.message ?? composerSubmissionError,
+  );
+  const composerStatusItems: ComposerBannerStackItem[] = [
+    ...shelfItems,
+    ...(promptLengthItem ? [promptLengthItem] : []),
+    ...(readAloudStatusItem ? [readAloudStatusItem] : []),
+    ...(largePasteNotice &&
+    largePasteNotice.targetKey === attachmentTargetKey &&
+    composerFiles.some((file) => file.id === largePasteNotice.fileId)
+      ? [
+          {
+            id: "large-paste",
+            variant: "info" as const,
+            passive: true,
+            icon: <FileTextIcon />,
+            title: largePasteNotice.title,
+            description: largePasteNotice.description,
+            announcement: largePasteNotice.title,
+            dismissLabel: gt`Dismiss large paste notice`,
+            onDismiss: () => setLargePasteNotice(null),
+          },
+        ]
+      : []),
+  ];
+  const activityPill = (
+    <FileLinkOpenerContext value={openFileLinkFromChat}>
+      <ComposerActivityPill
+        activity={props.activity}
+        approval={
+          activePendingApproval && !questionRequest
+            ? {
+                approval: activePendingApproval,
+                respondingRequestIds,
+                canOperateThread,
+                onRespondToApproval: props.onRespondToApproval,
+                activeThreadEnvironmentId: environmentId,
+              }
+            : null
+        }
+        voice={voice}
+        limit={props.limitNotice ?? null}
+        notices={composerStatusItems}
+        stashButton={
+          stashQueue.length > 0 || isStashMenuOpen ? (
+            <ComposerStashButton
+              count={stashQueue.length}
+              menuOpen={isStashMenuOpen}
+              pulseKey={stashPulseKey}
+              onToggleMenu={toggleStashMenuStable}
+            />
+          ) : null
+        }
+        stashPanel={
+          isStashMenuOpen && !composerMenuOpen ? (
+            <ComposerStashMenu
+              environmentId={environmentId}
+              composerFormRef={composerFormRef}
+              entries={stashQueue}
+              stashShortcutLabel={shortcutLabelForCommand(keybindings, "composer.stash", {
+                context: {
+                  terminalFocus: false,
+                  terminalOpen,
+                  modelPickerOpen: false,
+                },
+              })}
+              onRestore={restoreStashEntryStable}
+              onDelete={deleteStashEntryStable}
+              onClose={closeStashMenu}
+            />
+          ) : null
+        }
+        card={props.threadRequest ? { environmentId, request: props.threadRequest } : null}
+        childQuestion={childPillQuestion}
+        parked={composerSuggestionsVisible}
+        question={
+          questionRequest
+            ? {
+                pendingUserInputs: incomingPendingUserInputs,
+                answerField: {
+                  onChange: (id, value) =>
+                    onChangeActivePendingUserInputCustomAnswer(
+                      id,
+                      value,
+                      value.length,
+                      value.length,
+                      false,
+                    ),
+                  onPrevious: onPreviousActivePendingUserInputQuestion,
+                  voice: cardAnswerVoice,
+                  files: cardFilesTarget
+                    ? {
+                        preview: cardAttachmentPreview,
+                        onPick: (files: File[]) => void cardIntake.addComposerAttachments(files),
+                      }
+                    : undefined,
+                },
+                cwd: gitCwd ?? undefined,
+                threadRef: routeThreadRef,
+                disabled: !canOperateThread,
+                respondingRequestIds: incomingPendingIsResponding
+                  ? [...respondingRequestIds, questionRequest.requestId]
+                  : respondingRequestIds,
+                answers: activePendingDraftAnswers,
+                questionIndex: activePendingQuestionIndex,
+                onToggleOption: onSelectActivePendingUserInputOption,
+                onAdvance: onAdvanceActivePendingUserInput,
+                onDismiss: onDismissActivePendingUserInput,
+              }
+            : null
+        }
+      />
+    </FileLinkOpenerContext>
+  );
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -5051,50 +5458,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-form="true"
       {...threadContextDropTargetProps()}
     >
-      {dictationPill === null || composerSuggestionsVisible ? null : dictationPillHost ? (
-        createPortal(dictationPill, dictationPillHost)
-      ) : (
-        // Zero height, so the composer and its banners keep their place under the floating meter.
-        <div className="relative">{dictationPill}</div>
-      )}
-      <ComposerBanner.Dock>
-        <ComposerBanner.Column>
-          <ComposerBannerStack items={shelfItems} />
-          <ReadAloudBar />
-          {showComposerTopDrawer ? (
-            <ComposerBanner.Attachment>
-              <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
-                {pendingUserInputs.length > 0 ? (
-                  <FileLinkOpenerContext value={openFileLinkFromChat}>
-                    <ComposerPendingUserInputPanel
-                      pendingUserInputs={pendingUserInputs}
-                      cwd={gitCwd ?? undefined}
-                      threadRef={routeThreadRef}
-                      disabled={!canOperateThread}
-                      respondingRequestIds={
-                        activePendingIsResponding && activePendingUserInput
-                          ? [...respondingRequestIds, activePendingUserInput.requestId]
-                          : respondingRequestIds
-                      }
-                      answers={activePendingDraftAnswers}
-                      questionIndex={activePendingQuestionIndex}
-                      onToggleOption={onSelectActivePendingUserInputOption}
-                      onAdvance={onAdvanceActivePendingUserInput}
-                      onDismiss={onDismissActivePendingUserInput}
-                    />
-                  </FileLinkOpenerContext>
-                ) : null}
-              </ComposerBanner.Root>
-            </ComposerBanner.Attachment>
-          ) : null}
-        </ComposerBanner.Column>
-        <ComposerStashBadge
-          count={stashQueue.length}
-          menuOpen={isStashMenuOpen}
-          pulseKey={stashPulseKey}
-          onToggleMenu={toggleStashMenuStable}
-        />
-      </ComposerBanner.Dock>
+      {showComposerTopDrawer && <span hidden data-chat-composer-top-drawer="true" />}
       {showComposerAttachAction && !speechInput.freezesEditor ? (
         <ComposerAttachInput
           ref={composerAttachInputRef}
@@ -5220,26 +5584,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 isComposerCollapsedMobile && "hidden",
               )}
             >
-              {isStashMenuOpen && !composerMenuOpen && (
-                <ComposerCommandMenuLayer anchor={composerMenuAnchor} canOverflowTop>
-                  <ComposerStashMenu
-                    environmentId={environmentId}
-                    composerFormRef={composerFormRef}
-                    entries={stashQueue}
-                    stashShortcutLabel={shortcutLabelForCommand(keybindings, "composer.stash", {
-                      context: {
-                        terminalFocus: false,
-                        terminalOpen,
-                        modelPickerOpen: false,
-                      },
-                    })}
-                    onRestore={restoreStashEntryStable}
-                    onDelete={deleteStashEntryStable}
-                    onClose={closeStashMenu}
-                  />
-                </ComposerCommandMenuLayer>
-              )}
-
               <div role="status" aria-atomic="true" className="sr-only">
                 {composerSuggestionsVisible && composerMenuItems.length === 0
                   ? isComposerMenuLoading
@@ -5255,7 +5599,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 open={composerSuggestionsVisible}
                 anchor={composerMenuAnchor}
               >
-                {dictationPill}
+                {voice && (
+                  <ComposerActivityPill
+                    activity={undefined}
+                    approval={null}
+                    question={null}
+                    voice={voice}
+                  />
+                )}
                 <ComposerCommandMenu
                   listId={composerSuggestionListId}
                   composerFormRef={composerFormRef}
@@ -5431,10 +5782,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 />
               </div>
             ) : null}
-            <ComposerPromptLengthValidation
-              message={providerInputSubmissionError?.message ?? composerSubmissionError}
-            />
-
             {isComposerCollapsedMobile &&
             speechInput.state.phase === "idle" &&
             // A model download reports in this footer, and its failure opens the setup dialog from it.
@@ -5451,7 +5798,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {composerAddMenu ? <div className="me-2">{composerAddMenu}</div> : null}
                 {keys.length > 0 ? (
                   <Button
                     type="button"
@@ -5557,10 +5904,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
       </div>
+      <ComposerNoticeAnnouncements notices={composerStatusItems} />
+      {props.limitNotice ? (
+        // The activity pill shows the limit; this speaks it once, whatever the pill shows then.
+        <div key={props.limitNotice.id} role="alert" className="sr-only">
+          {props.limitNotice.title}. {props.limitNotice.description}
+        </div>
+      ) : null}
     </form>
   );
   return (
     <>
+      {composerSuggestionsVisible && !props.threadRequest ? null : activityHost ? (
+        createPortal(activityPill, activityHost)
+      ) : (
+        <div className="relative">{activityPill}</div>
+      )}
       {composerForm}
       {addingSecret ? (
         <AddSecretDialog

@@ -25,22 +25,20 @@ const VOICE_ERROR_LABELS: Readonly<Record<VoiceInputErrorCode, string>> = {
   "microphone-disconnected": msg("Mic disconnected"),
 };
 
-export function VoiceInputErrorPill(props: {
+type VoiceErrorInput = {
   error: string | null;
   errorAction: "retry" | "settings" | null;
   errorCode?: VoiceInputErrorCode | undefined;
-  disabled?: boolean;
-  cancelShortcutLabel?: string | null;
-  size?: "default" | "compact" | undefined;
   onRetry(): void;
   onDismiss(): void;
-}) {
+};
+
+/** A failed dictation's short label, its full message, and the one way to recover, if any. */
+export function useVoiceInputErrorPresentation(props: VoiceErrorInput) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
-  const message = props.error ?? gt`Voice input failed`;
   const openSettings = props.errorAction === "settings";
-  const compact = props.size === "compact";
   const errorLabel = props.errorCode ? VOICE_ERROR_LABELS[props.errorCode] : undefined;
   const action = openSettings
     ? { label: gt`Open voice settings`, text: gt`Settings` }
@@ -50,6 +48,35 @@ export function VoiceInputErrorPill(props: {
           text: gt({ context: "verb, retries transcription" })`Retry`,
         }
       : { label: gt`Record again`, text: gt`Record again` };
+  return {
+    message: props.error ?? gt`Voice input failed`,
+    label: errorLabel ? m(errorLabel) : gt`Voice input failed`,
+    action: props.errorAction
+      ? {
+          ...action,
+          run: () => {
+            if (openSettings) {
+              props.onDismiss();
+              void navigate({ to: "/settings/voice" });
+            } else {
+              props.onRetry();
+            }
+          },
+        }
+      : null,
+  };
+}
+
+export function VoiceInputErrorPill(
+  props: VoiceErrorInput & {
+    disabled?: boolean;
+    cancelShortcutLabel?: string | null;
+    size?: "default" | "compact" | undefined;
+  },
+) {
+  const gt = useGT();
+  const { message, label, action } = useVoiceInputErrorPresentation(props);
+  const compact = props.size === "compact";
   return (
     <VoiceInputPill tone="error" size={props.size}>
       <SharedTooltipTrigger
@@ -84,9 +111,9 @@ export function VoiceInputErrorPill(props: {
         label={message}
       >
         <CircleAlertIcon aria-hidden className="size-3.5 shrink-0" />
-        <span className="truncate">{errorLabel ? m(errorLabel) : gt`Voice input failed`}</span>
+        <span className="truncate">{label}</span>
       </SharedTooltipTrigger>
-      {props.errorAction ? (
+      {action ? (
         <Button
           type="button"
           size={compact ? "xs-pill" : "sm-pill"}
@@ -94,14 +121,7 @@ export function VoiceInputErrorPill(props: {
           aria-label={action.label}
           disabled={props.disabled}
           onPointerDown={(event) => event.preventDefault()}
-          onClick={() => {
-            if (openSettings) {
-              props.onDismiss();
-              void navigate({ to: "/settings/voice" });
-            } else {
-              props.onRetry();
-            }
-          }}
+          onClick={action.run}
           className="ms-auto shrink-0"
         >
           {action.text}
