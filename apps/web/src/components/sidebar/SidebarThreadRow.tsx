@@ -174,6 +174,23 @@ import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadAsk } from "./useThreadAsk";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
+const REMOTE_ENVIRONMENT_DOT_CLASS_NAMES = [
+  "bg-sky-500 dark:bg-sky-400",
+  "bg-violet-500 dark:bg-violet-400",
+  "bg-emerald-500 dark:bg-emerald-400",
+  "bg-amber-500 dark:bg-amber-400",
+  "bg-pink-500 dark:bg-pink-400",
+  "bg-teal-500 dark:bg-teal-400",
+] as const;
+
+function remoteEnvironmentDotClassName(environmentId: string): string {
+  let hash = 0;
+  for (let i = 0; i < environmentId.length; i++) {
+    hash = (hash * 31 + environmentId.charCodeAt(i)) >>> 0;
+  }
+  return REMOTE_ENVIRONMENT_DOT_CLASS_NAMES[hash % REMOTE_ENVIRONMENT_DOT_CLASS_NAMES.length]!;
+}
+
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
 // environment's map, and every memoized row, stable across them.
@@ -934,6 +951,7 @@ type SidebarThreadRowProps = {
   jumpLabel: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
+  isRemoteEnvironment?: boolean | undefined;
   project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
@@ -1931,6 +1949,33 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }) + (askGrowsCard ? 1.125 : 0)
   }rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
+  const remoteEnvironmentDot =
+    props.isRemoteEnvironment && props.environmentLabel !== null && !shows("environment") ? (
+      <SharedTooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={props.environmentLabel}
+            className="inline-flex shrink-0 items-center"
+          />
+        }
+        side="top"
+        label={
+          <span className="inline-flex items-center gap-1.5">
+            {environmentIcon}
+            <span dir={textDirection(props.environmentLabel)}>{props.environmentLabel}</span>
+          </span>
+        }
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "inline-block size-2 rounded-full",
+            remoteEnvironmentDotClassName(thread.environmentId),
+          )}
+        />
+      </SharedTooltipTrigger>
+    ) : null;
 
   if (variant !== "card") {
     const outline = variant === "outline";
@@ -2071,6 +2116,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
+            {remoteEnvironmentDot}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -2294,6 +2340,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {pinIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
+              {remoteEnvironmentDot}
             </div>
             {sortable?.isDragging ? (
               dragDestination

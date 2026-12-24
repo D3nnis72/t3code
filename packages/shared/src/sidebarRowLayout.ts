@@ -46,10 +46,10 @@ export type DefaultStoredSidebarRowLayout = Readonly<
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
 // One quiet line; where a thread lives is a tooltip away, or a line below for those who turn it on.
 export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = {
-  top: ["title", "terminals", "subagents", "pullRequest", "issues", "time"],
+  top: ["projectIcon", "title", "terminals", "subagents", "pullRequest", "issues", "time"],
   middle: [],
   bottom: [],
-  hidden: ["projectIcon", "projectName", "environment:wide", "branch:wide", "agents"],
+  hidden: ["projectName", "environment:wide", "branch:wide", "agents"],
 };
 
 // Every client receives the layout in server settings, so it stays small.
