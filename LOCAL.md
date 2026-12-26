@@ -23,11 +23,11 @@ t3-update --install --now          # do not wait for running threads
 t3-update --install --skip-update  # install the current checkout without fetching upstream
 ```
 
-To recreate the symlink: `ln -sf "$PWD/scripts/local/update.sh" ~/.local/bin/t3-update`. On both Macs, mac-setup creates it.
+To recreate the symlink: `ln -sf "$PWD/scripts/local/update.sh" ~/.local/bin/t3-update`. On every Mac, mac-setup creates it.
 
-## Two Macs
+## Several Macs
 
-Only the MacBook Pro rebases and pushes the fork. If the MacBook Air did the same, it would produce its own rebased `main` with other commit ids, and its push would be rejected because the Pro's push changed the fork in the meantime. So the Air's checkout has `git config t3update.source fork`, and there `t3-update` takes `main` from the fork (`origin`) instead: it fetches, keeps the old state as a `backup/pre-update-*` branch, resets to `origin/main`, installs dependencies and builds. Run `t3-update` on the Pro first, then on the Air. `--from-fork` does the same once on any Mac.
+Only one Mac, the MacBook Pro with the mac-setup machine key `pro`, rebases and pushes the fork. If another Mac did the same, it would produce its own rebased `main` with other commit ids, and its push would be rejected because the Pro's push changed the fork in the meantime. So every other Mac (`pro2`, `air` and any later one) has `git config t3update.source fork`, which `mac-setup/setup bootstrap` sets. There `t3-update` takes `main` from the fork (`origin`) instead: it fetches, keeps the old state as a `backup/pre-update-*` branch, resets to `origin/main`, installs dependencies and builds. Run `t3-update` on the Pro first, then on the others. `--from-fork` does the same once on any Mac.
 
 The build is versioned `<upstream version>-local.<date>.<n>` and lands in `release/` as a zip and dmg. It needs Rust (`rustup target add aarch64-apple-darwin`); the script puts `~/.cargo/bin` on `PATH` itself.
 
@@ -44,3 +44,19 @@ An agent can run `t3-update --install` in a thread. The build runs in that threa
 If the rebase stops on a conflict, resolve it, run `git rebase --continue` and rerun `t3-update`. Each update leaves a `backup/pre-update-*` branch at the old `main`.
 
 To undo a bad install: quit T3 Code, then `rm -rf "/Applications/T3 Code (Beta).app" && mv ~/.t3/previous-app/"T3 Code (Beta).app" /Applications/`.
+
+## Refined UI (custom frontend)
+
+The branch `refined-ui` is [Refined T3Code](https://github.com/giovaborgogno/refined-t3code) plus the local web changes. It only replaces the interface and is chosen per Mac in the app: **View → Use Custom Frontend…**, then the build folder below. **View → Restore Bundled Frontend** goes back.
+
+First build on a Mac:
+
+```sh
+cd ~/Documents/Projects/t3code
+git fetch origin && git worktree add ../t3code-refined refined-ui
+cd ../t3code-refined && vp i && cd apps/web && vp build
+```
+
+The build folder is `~/Documents/Projects/t3code-refined/apps/web/dist`. Later: `git pull && vp i && cd apps/web && vp build` in that worktree.
+
+`t3-update` does not touch it. After an app update, merge `main` into `refined-ui` on one Mac, resolve the conflicts (keep the refined design, adopt the new APIs), run `node_modules/.bin/effect-tsgo vp check apps/web/src`, push, and rebuild on the others.
