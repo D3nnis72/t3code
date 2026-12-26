@@ -2,9 +2,9 @@
 # Bring the Refined UI custom frontend (branch refined-ui, LOCAL.md) up to date and build it.
 # Safe to run any time: it does nothing when the build is already current.
 #
-# The Mac that rebases the fork (no `git config t3update.source fork`) also merges the upstream
-# commit that main is built on into refined-ui and pushes it. Every other Mac only takes the branch
-# from the fork. Only upstream commits are merged, never main itself: main is rebased on every
+# Commits to refined-ui from any Mac are pushed and taken over by the others. The Mac that rebases
+# the fork (no `git config t3update.source fork`) also merges the upstream commit that main is built
+# on into refined-ui. Only upstream commits are merged, never main itself: main is rebased on every
 # update, and merging rewritten local commits would conflict again each time.
 set -euo pipefail
 
@@ -31,9 +31,9 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "$tree has uncommitted changes, left alone." >&2
   exit 1
 fi
-if ! git merge --quiet --ff-only origin/refined-ui 2>/dev/null &&
-  ! git merge-base --is-ancestor origin/refined-ui HEAD; then
-  echo "refined-ui here and on the fork have diverged. Ask an agent to merge them in $tree." >&2
+if ! git merge --quiet --no-edit origin/refined-ui >"$log" 2>&1; then
+  git merge --abort 2>/dev/null || true
+  echo "refined-ui here and on the fork conflict. Ask an agent to merge them in $tree." >&2
   exit 1
 fi
 
@@ -55,10 +55,10 @@ if [[ "$(git config --get t3update.source || true)" != fork ]]; then
     fi
     git commit --quiet -m "chore: merge upstream $(git rev-parse --short "$base") into refined-ui" >"$log" 2>&1
   fi
-  if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/refined-ui)" ]]; then
-    git push --quiet origin refined-ui
-    echo "Pushed refined-ui."
-  fi
+fi
+if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/refined-ui)" ]]; then
+  git push --quiet origin refined-ui
+  echo "Pushed refined-ui."
 fi
 
 stamp="$(git rev-parse --absolute-git-dir)/refined-ui-built"

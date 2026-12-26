@@ -49,7 +49,7 @@ To undo a bad install: quit T3 Code, then `rm -rf "/Applications/T3 Code (Beta).
 
 The branch `refined-ui` is [Refined T3Code](https://github.com/giovaborgogno/refined-t3code) plus the local web changes. It only replaces the interface. It is built in the worktree `~/Documents/Projects/t3code-refined` and runs on the Macs you work at, not on the Air.
 
-`scripts/local/refined-ui.sh` keeps it current. `setup sync` (mac-setup) runs it on every Mac except the Air and creates the worktree on the first run. `t3-update` runs it after building the app when the worktree exists. The Pro merges the upstream commit the app is built on into `refined-ui` and pushes it, and the other Macs take the branch from the fork.
+`scripts/local/refined-ui.sh` keeps it current. `setup sync` (mac-setup) runs it on every Mac except the Air and creates the worktree on the first run. `t3-update` runs it after building the app when the worktree exists. Commits to `refined-ui` from any Mac are pushed and taken over by the others, and the Pro also merges the upstream commit the app is built on into it.
 
 Once per Mac, select the build in the app: **View → Use Custom Frontend…**, folder `~/Documents/Projects/t3code-refined/apps/web/dist`. **View → Restore Bundled Frontend** goes back.
 
