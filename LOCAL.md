@@ -47,16 +47,10 @@ To undo a bad install: quit T3 Code, then `rm -rf "/Applications/T3 Code (Beta).
 
 ## Refined UI (custom frontend)
 
-The branch `refined-ui` is [Refined T3Code](https://github.com/giovaborgogno/refined-t3code) plus the local web changes. It only replaces the interface and is chosen per Mac in the app: **View → Use Custom Frontend…**, then the build folder below. **View → Restore Bundled Frontend** goes back.
+The branch `refined-ui` is [Refined T3Code](https://github.com/giovaborgogno/refined-t3code) plus the local web changes. It only replaces the interface. It is built in the worktree `~/Documents/Projects/t3code-refined` and runs on the Macs you work at, not on the Air.
 
-First build on a Mac:
+`scripts/local/refined-ui.sh` keeps it current. `setup sync` (mac-setup) runs it on every Mac except the Air and creates the worktree on the first run. `t3-update` runs it after building the app when the worktree exists. The Pro merges the upstream commit the app is built on into `refined-ui` and pushes it, and the other Macs take the branch from the fork.
 
-```sh
-cd ~/Documents/Projects/t3code
-git fetch origin && git worktree add ../t3code-refined refined-ui
-cd ../t3code-refined && vp i && cd apps/web && vp build
-```
+Once per Mac, select the build in the app: **View → Use Custom Frontend…**, folder `~/Documents/Projects/t3code-refined/apps/web/dist`. **View → Restore Bundled Frontend** goes back.
 
-The build folder is `~/Documents/Projects/t3code-refined/apps/web/dist`. Later: `git pull && vp i && cd apps/web && vp build` in that worktree.
-
-`t3-update` does not touch it. After an app update, merge `main` into `refined-ui` on one Mac, resolve the conflicts (keep the refined design, adopt the new APIs), run `node_modules/.bin/effect-tsgo vp check apps/web/src`, push, and rebuild on the others.
+When the script reports conflicts or type errors, an agent merges that upstream commit in the worktree (keep the refined design, adopt the new APIs), runs `vp i` and `node_modules/.bin/effect-tsgo vp check apps/web/src`, commits, pushes `refined-ui` and runs the script again. A new local web change on `main` has to be ported to `refined-ui` by hand, because the script merges upstream commits only.

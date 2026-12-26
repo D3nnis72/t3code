@@ -87,6 +87,11 @@ git checkout -- apps/desktop/src/preview/AnnotationStyles.generated.ts
 zip="$PWD/release/T3-Code-${version}-arm64.zip"
 [[ -f "$zip" ]] || { echo "Build finished but $zip is missing." >&2; exit 1; }
 
+# The custom frontend follows the app on every Mac that has it. It never stops the app update.
+if [[ -e ../t3code-refined/.git ]]; then
+  scripts/local/refined-ui.sh || echo "Warning: the Refined UI stays on its old build, see above." >&2
+fi
+
 if [[ "$install" != true ]]; then
   echo "Built ${version}: $zip"
   echo "Install with: $0 --install --skip-update"
