@@ -22,7 +22,7 @@ export const PULL_REQUEST_ROW_CLASS =
   "group/pr-row flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left";
 
 export const PULL_REQUEST_PAGE_ROW_CLASS =
-  "@container/page-row min-w-0 flex-1 cursor-pointer gap-3 px-3 py-2 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+  "@container/page-row container-unskipped min-w-0 flex-1 cursor-pointer gap-3 px-3 py-2 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 
 export const PULL_REQUEST_PAGE_ROW_NUMBER_CLASS =
   "shrink-0 text-xs tabular-nums text-muted-foreground/70";

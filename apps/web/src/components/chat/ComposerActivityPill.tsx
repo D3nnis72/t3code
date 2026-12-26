@@ -824,7 +824,10 @@ export function ComposerActivityPill({
             )}
             <span className="truncate">{title}</span>
             <span className="ms-auto shrink-0 text-2xs text-muted-foreground">
-              <AgentElapsed agent={toSubagentElapsedInput(row)} />
+              <AgentElapsed
+                environmentId={activity!.environmentId}
+                agent={toSubagentElapsedInput(row)}
+              />
             </span>
             {row.active ? (
               <Spinner size="xs" />
